@@ -1113,7 +1113,9 @@ $('#srch').addEventListener('submit',ev=>{ev.preventDefault();const d=$('#sDate'
  $('#srch [data-req=d]').classList.toggle('bad',!d);$('#srch [data-req=t]').classList.toggle('bad',!t);if(!d||!t)return;
  const out=$('#sRes'),dd=fmtDay(d);
  const leave=(msg)=>{out.innerHTML=`<div class="avbox" style="margin:18px 0 0"><b>${msg}</b><p>Zostaw kontakt, a damy znać, gdy ktoś będzie wolny.</p><div class="lc"><input type="text" aria-label="Telefon lub e-mail" placeholder="telefon lub e-mail" data-lc><button type="button" class="btn small" data-lcb>Zostaw kontakt</button></div></div>`;
-  out.querySelector('[data-lcb]').onclick=()=>{const i=out.querySelector('[data-lc]');if(!i.value.trim()){i.focus();return}out.innerHTML='<div class="avbox ok" style="margin:18px 0 0"><b>Dzięki!</b><p>Odezwiemy się, gdy znajdziemy wolnego DJ-a.</p></div>'}};
+  out.querySelector('[data-lcb]').onclick=()=>{const i=out.querySelector('[data-lc]'),b=out.querySelector('[data-lcb]'),val=i.value.trim();if(!val){i.focus();return}b.disabled=true;
+   const row={kind:'search',contact:val.slice(0,254),city:t,event_date:d};if(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(val))row.email=val;
+   waitlistSave(row).then(()=>{out.innerHTML='<div class="avbox ok" style="margin:18px 0 0"><b>Dzięki!</b><p>Odezwiemy się, gdy znajdziemy wolnego DJ-a.</p></div>'}).catch(()=>{b.disabled=false;b.textContent='Spróbuj ponownie'})}};
  if(t==='inna'){leave('Na razie działamy w lubuskim i zachodniej Wielkopolsce.');return}
  const res=searchPool(d,t);
  if(!res.length){leave(`Na razie nie mamy wolnych DJ-ów na ${dd.d} ${dd.m} (${t}).`);return}
@@ -1139,14 +1141,26 @@ function route(){
  if(['#zapis','#jak'].includes(h)){$(h).scrollIntoView();return}
  scrollTo(0,0);
 }
-function simple(id,okId,check,msg){
+/* Zapis na listę oczekujących: Supabase REST (klucz publiczny, tylko INSERT przez RLS) */
+const SB_URL='https://pcokxvhnouzskiwictxy.supabase.co',SB_KEY='sb_publishable_X6TBn1y2PNiCHc8ZUEaJHQ_N75-w0Pa';
+function waitlistSave(row){
+ return fetch(SB_URL+'/rest/v1/gramofon_waitlist',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(row)})
+  .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status)})
+}
+const nine=s=>(s||'').replace(/\D/g,'').slice(-9);
+function simple(id,okId,check,msg,save){
  const f=$(id);f.addEventListener('submit',ev=>{ev.preventDefault();const fd=new FormData(f);let first=null;
   f.querySelectorAll('[data-req]').forEach(b=>{const x=!check(b.dataset.req,fd);b.classList.toggle('bad',x);if(x&&!first)first=b});
   if(first){first.querySelector('input').focus();return}
-  $(okId).innerHTML=`<p class="ok-msg">${msg(fd)}</p>`;f.querySelectorAll('input,button').forEach(i=>i.disabled=true)})
+  const done=()=>{$(okId).innerHTML=`<p class="ok-msg">${msg(fd)}</p>`;f.querySelectorAll('input,button').forEach(i=>i.disabled=true)};
+  if(!save){done();return}
+  f.querySelectorAll('button').forEach(i=>i.disabled=true);
+  save(fd).then(done).catch(()=>{$(okId).innerHTML='<p class="ok-msg" style="color:var(--red)">Nie udało się zapisać. Spróbuj za chwilę.</p>';f.querySelectorAll('button').forEach(i=>i.disabled=false)})})
 }
-simple('#djSign','#djSignOk',(k,fd)=>k==='phone'?(fd.get(k)||'').replace(/\D/g,'').length>=9:k==='rodo'?!!fd.get(k):!!(fd.get(k)||'').trim(),fd=>`Jesteś na liście, ${esc(fd.get('stage'))}. Odezwiemy się przed startem.`);
-simple('#cliSign','#cliOk',(k,fd)=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test((fd.get(k)||'').trim()),()=>'Dzięki! Damy znać, gdy wyszukiwarka ruszy.');
+simple('#djSign','#djSignOk',(k,fd)=>k==='phone'?(fd.get(k)||'').replace(/\D/g,'').length>=9:k==='rodo'?!!fd.get(k):!!(fd.get(k)||'').trim(),fd=>`Jesteś na liście, ${esc(fd.get('stage'))}. Odezwiemy się przed startem.`,
+ fd=>waitlistSave({kind:'dj',stage_name:(fd.get('stage')||'').trim(),city:(fd.get('city')||'').trim(),phone:nine(fd.get('phone')),referral_code:(fd.get('ref')||'').trim()||null,consent:!!fd.get('rodo')}));
+simple('#cliSign','#cliOk',(k,fd)=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test((fd.get(k)||'').trim()),()=>'Dzięki! Damy znać, gdy wyszukiwarka ruszy.',
+ fd=>waitlistSave({kind:'client',email:(fd.get('mail')||'').trim()}));
 
 function renderGsync(){const g=S.g;
  $('#gsync').innerHTML=g.on?`<div><b>Kalendarz Google: <span class="on">połączony</span></b><p>${esc(g.mail)} (przykładowe konto)</p>
