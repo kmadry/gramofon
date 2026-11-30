@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0b0b0b">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="gramoffon">
 <title>gramoffon – prototyp</title>
 <meta name="description" content="gramoffon: osobisty link DJ-a. Klient wpisuje szczegóły imprezy, DJ dostaje gotową kartę wydarzenia.">
 <meta property="og:title" content="gramoffon – link DJ-a">
@@ -629,6 +635,7 @@ select:focus{border-color:var(--gold);outline:none;box-shadow:0 0 0 3px #e9ac432
       </div>
     </div>
     <nav class="tabs" aria-label="Panel DJ-a"><a href="#dj" id="tI">Imprezy</a><a href="#dj-kalendarz" id="tC">Kalendarz</a><a href="#dj-profil" id="tP">Profil i bio</a><a href="#dj-klan" id="tK">Mój klan</a></nav>
+    <div id="pushBar" class="avbox" style="margin:14px 0 0" hidden><b>Powiadomienia na telefonie</b><p id="pushMsg" style="margin:4px 0 10px">Dostawaj sygnał, gdy klient wyśle zapytanie albo trzeba wyjeżdżać na imprezę.</p><button type="button" class="btn small" id="pushBtn">Włącz powiadomienia</button></div>
     <div id="pI">
     <div class="djgrid">
       <div><ul class="list" id="list"></ul><p class="note">Przykładowe imprezy do pokazania prototypu.</p></div>
@@ -1180,6 +1187,40 @@ try{new QRCode($('#qr'),{text:'https://grmfn.pl/dj/arek-kalas',width:90,height:9
 addEventListener('hashchange',route);
 route();badge();renderBell();
 }
+</script>
+<script>
+/* PWA + Web Push. Subskrypcja trafia do gramofon_push_subscriptions (insert-only przez RLS). */
+(()=>{
+ const VAPID_PUBLIC='BFiZfwJX7mHLO0duFXHkcKdcSPCsTeeruB5vhLL39mGIHWKwvoqtjuF7ki77WllQpajLy9MciJm27VHQTb0Epsw';
+ const bar=document.getElementById('pushBar'),btn=document.getElementById('pushBtn'),msg=document.getElementById('pushMsg');
+ if(!bar||!btn)return;
+ const supported='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+ const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+ const b64=s=>{const p='='.repeat((4-s.length%4)%4),r=(s+p).replace(/-/g,'+').replace(/_/g,'/'),raw=atob(r);return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)))};
+ const set=(m,show=true,disabled=false)=>{msg.textContent=m;btn.disabled=disabled};
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+ bar.hidden=false;
+ if(!supported){
+  set(ios&&!standalone?'Na iPhonie dodaj stronę do ekranu głównego (Udostępnij → Do ekranu początkowego), otwórz ją stamtąd i włącz powiadomienia.':'Ta przeglądarka nie obsługuje powiadomień push.',true,true);btn.hidden=true;return}
+ if(ios&&!standalone){set('Na iPhonie dodaj stronę do ekranu głównego (Udostępnij → Do ekranu początkowego), otwórz ją stamtąd i włącz powiadomienia.');btn.hidden=true;return}
+ if(Notification.permission==='denied'){set('Powiadomienia są zablokowane w ustawieniach przeglądarki. Odblokuj je dla tej strony.',true,true);return}
+ navigator.serviceWorker.ready.then(r=>r.pushManager.getSubscription()).then(s=>{if(s&&Notification.permission==='granted'){set('Powiadomienia są włączone na tym urządzeniu.',true,true);btn.textContent='Włączone'}}).catch(()=>{});
+ btn.onclick=async()=>{
+  btn.disabled=true;
+  try{
+   const perm=await Notification.requestPermission();
+   if(perm!=='granted'){set('Nie zgodziłeś się na powiadomienia. Możesz to zmienić w ustawieniach przeglądarki.',true,perm==='denied');btn.disabled=perm==='denied';return}
+   const reg=await navigator.serviceWorker.ready;
+   const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(VAPID_PUBLIC)});
+   const j=sub.toJSON();
+   const row={endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,kind:'dj',label:(typeof S!=='undefined'&&S.prof&&S.prof.stage?String(S.prof.stage):'').slice(0,80)||null,user_agent:navigator.userAgent.slice(0,300)};
+   const r=await fetch(SB_URL+'/rest/v1/gramofon_push_subscriptions',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json',Prefer:'return=minimal,resolution=ignore-duplicates'},body:JSON.stringify(row)});
+   if(!r.ok&&r.status!==409)throw new Error('HTTP '+r.status);
+   set('Gotowe. Powiadomienia są włączone na tym urządzeniu.',true,true);btn.textContent='Włączone';
+  }catch(e){set('Nie udało się włączyć powiadomień. Spróbuj ponownie.');btn.disabled=false}
+ };
+})();
 </script>
 </body>
 </html>
