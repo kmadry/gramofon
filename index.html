@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gramoffon – prototyp</title>
+<meta name="description" content="gramoffon: osobisty link DJ-a. Klient wpisuje szczegóły imprezy, DJ dostaje gotową kartę wydarzenia.">
+<meta property="og:title" content="gramoffon – link DJ-a">
+<meta property="og:description" content="Klient wpisuje szczegóły imprezy, DJ dostaje gotową kartę wydarzenia.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: wg makiety Arka – ciemny, klubowy, spokojny, złoto jak światło na konsoli
+   IDEA: panel za konsoletą: czarne płyty, złote diody kroków
+   PICTURE: formularz-kreator z krokami; w bocznym panelu płyta i świecąca konsola
+   COLOUR+TYPE: czerń #0b0b0b, panele #131313, złoto #e9ac43; logo i nagłówki Unbounded (szeroki, festiwalowy), tekst Manrope
+   LAYOUT: desktop: boczny panel z krokami + karta formularza; telefon: logo, poziome kroki, jedna kolumna */
+:root{color-scheme:dark;--bg:#0b0b0b;--panel:#131313;--panel2:#1a1a1a;--field:#171717;--line:#2a2a2a;--line2:#3a3a3a;
+--ink:#f2f2ef;--mute:#9b9b95;--gold:#e9ac43;--gold2:#f3c56e;--red:#ff6b5e;--ok:#5fd39a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:600;line-height:1.1;text-wrap:balance;margin:0;letter-spacing:-.01em}
+h1,h2{font-family:Unbounded,system-ui,sans-serif;letter-spacing:-.02em}h3{font-weight:700}
+h1{font-size:clamp(28px,4.5vw,40px)}h2{font-size:clamp(22px,3vw,28px)}h3{font-size:17px}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+a{color:var(--gold)}
+.note{font-size:13px;color:var(--mute)}
+[hidden]{display:none!important}
+/* górny pasek prototypu */
+.bar{position:sticky;top:0;z-index:5;background:#0b0b0bee;backdrop-filter:blur(6px);border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px max(4vw,16px);flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font-family:Unbounded,system-ui,sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:20px;line-height:1;color:var(--ink);text-decoration:none}
+.logo svg{width:36px;height:36px;flex:none}
+.seg{max-width:100%;overflow-x:auto;display:flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg a{flex:none;white-space:nowrap;min-height:40px;display:flex;align-items:center;padding:0 14px;border-radius:8px;color:var(--mute);text-decoration:none;font-weight:600;font-size:14px}
+.seg a[aria-current=page]{background:var(--panel2);color:var(--gold)}
+.badge{background:var(--gold);color:#111;border-radius:999px;font-size:12px;padding:0 7px;margin-left:6px;font-weight:700}
+/* układ klienta */
+.shell{display:grid;grid-template-columns:320px minmax(0,1fr);gap:28px;max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 48px}
+.side{display:flex;flex-direction:column;gap:26px;position:relative}
+.tagline{color:var(--gold);font-size:12px;letter-spacing:.18em;text-transform:uppercase;text-align:center;line-height:1.7;margin:0}
+.djbox{display:flex;gap:14px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.djbox svg{width:56px;height:56px;flex:none}
+.djbox b{display:block;font-size:17px}
+.vsteps{list-style:none;margin:0;padding:0}
+.vsteps li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:14px;position:relative;padding-bottom:22px}
+.vsteps li:not(:last-child)::after{content:'';position:absolute;left:16px;top:38px;bottom:4px;width:2px;background:var(--line2)}
+.vsteps li.done::after{background:var(--gold)}
+.dot{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:15px;border:1.5px solid var(--line2);color:var(--mute);background:var(--bg)}
+.done .dot{background:var(--gold);border-color:var(--gold);color:#111}
+.cur .dot{border-color:var(--gold);color:var(--gold);box-shadow:0 0 0 4px #e9ac4322}
+.vsteps small{display:block;color:var(--mute);font-size:14px}.cur small{color:var(--gold)}
+.vsteps b{display:block;font-weight:600;font-size:17px}.vsteps span{display:block;font-size:14px;color:var(--mute)}
+.help{border:1px solid var(--line2);border-radius:12px;padding:16px;display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;background:#0f0f0fcc}
+.help svg{width:28px;height:28px;color:var(--gold)}
+.help b{display:block}.help p{margin:4px 0 6px;color:var(--mute);font-size:14px}
+.phone{white-space:nowrap;font-weight:600;color:var(--gold)}
+.glow{position:absolute;inset:auto -40px 0 -40px;height:300px;pointer-events:none;opacity:.55;z-index:-1}
+.glow svg{width:100%;height:100%}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:clamp(20px,3.5vw,44px)}
+.panel>h1{text-align:center;margin-bottom:26px}
+/* poziome kroki */
+.hsteps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));list-style:none;margin:0 0 34px;padding:0}
+.hsteps li{display:flex;flex-direction:column;align-items:center;gap:8px;position:relative;text-align:center;font-size:14px;color:var(--mute)}
+.hsteps li:not(:last-child)::after{content:'';position:absolute;top:17px;left:calc(50% + 24px);right:calc(-50% + 24px);height:1.5px;background:var(--line2)}
+.hsteps li.done::after{background:var(--gold)}
+.hsteps .cur{color:var(--gold)}.hsteps .done{color:var(--ink)}
+.stephead{margin-bottom:22px}.stephead p{margin:6px 0 0;color:var(--mute)}
+@media(max-width:900px){.shell{grid-template-columns:minmax(0,1fr);gap:18px;padding-top:16px}.vsteps,.help,.glow,.tagline{display:none}.side{gap:0}}
+@media(max-width:520px){.seg a{padding:0 10px;font-size:13px}.hsteps li span{display:none}.hsteps{margin-bottom:24px}.panel>h1{font-size:24px;margin-bottom:20px}}
+/* pola */
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 16px}
+@media(max-width:620px){.grid2,.grid3{grid-template-columns:minmax(0,1fr)}}
+.f{margin-bottom:18px}.f.full{grid-column:1/-1}
+.f label,.lbl{display:block;font-weight:500;margin-bottom:8px;font-size:15px}
+.req::after{content:' *';color:var(--red)}
+.f small{display:block;color:var(--mute);font-size:13px;margin-top:6px}
+input[type=text],input[type=email],input[type=password],input[type=tel],input[type=date],input[type=time],input[type=number],textarea{width:100%;min-height:52px;border:1px solid var(--line);border-radius:8px;background:var(--field);padding:12px 16px;color-scheme:dark}
+input::placeholder,textarea::placeholder{color:#6d6d68}
+textarea{min-height:96px;resize:vertical}
+input:focus,textarea:focus{border-color:var(--gold);outline:none;box-shadow:0 0 0 3px #e9ac4326}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{margin:0;cursor:pointer;font-weight:500}.chips input{position:absolute;opacity:0;pointer-events:none}
+.chips span{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line2);border-radius:8px;background:var(--field)}
+.chips input:checked+span{border-color:var(--gold);color:var(--gold);background:#e9ac4314}
+.chips input:focus-visible+span{outline:2px solid var(--gold);outline-offset:2px}
+.err{color:var(--red);font-size:14px;margin-top:6px;display:none}.bad .err{display:block}.bad input:not([type=checkbox]),.bad .chips span{border-color:var(--red)}
+.check{display:flex;gap:12px;align-items:flex-start;font-weight:400!important;font-size:15px}.check input{width:22px;height:22px;margin-top:1px;flex:none;accent-color:var(--gold)}
+.nav{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;border-top:1px solid var(--line);padding-top:24px;margin-top:10px}
+.btn{min-height:54px;border:0;border-radius:8px;padding:0 24px;font-weight:600;background:var(--gold);color:#111;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;font-size:17px}
+.btn:hover{background:var(--gold2)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line2);font-weight:500}.btn.ghost:hover{border-color:var(--mute)}
+.btn.small{min-height:44px;font-size:15px;padding:0 16px}
+.btn svg{width:20px;height:20px}
+.safe{text-align:center;margin-top:22px}.safe b{font-weight:500;display:inline-flex;gap:8px;align-items:center}.safe b svg{width:18px;height:18px}
+.done-box{text-align:center;padding:10px 0}
+.tick{width:72px;height:72px;border-radius:50%;background:var(--gold);color:#111;display:grid;place-items:center;margin:0 auto 18px}
+.tick svg{width:36px;height:36px}
+.sum{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:16px;text-align:left;margin:20px 0}
+/* panel DJ-a */
+.wrap{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 48px}
+.djhead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:20px;align-items:end;margin-bottom:22px}
+@media(max-width:860px){.djhead{grid-template-columns:minmax(0,1fr)}}
+.linkbox{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+#qr{background:#fff;padding:7px;border-radius:8px;width:104px;height:104px}#qr img,#qr canvas{width:90px!important;height:90px!important}
+.url{font-weight:600;color:var(--gold);overflow-wrap:anywhere}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.djgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:24px;align-items:start}
+@media(max-width:860px){.djgrid{grid-template-columns:minmax(0,1fr)}}
+.list{list-style:none;margin:0;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.ev{display:grid;grid-template-columns:62px minmax(0,1fr);gap:14px;padding:12px;cursor:pointer;border-radius:10px;align-items:center;width:100%;text-align:left;background:none;border:1px solid transparent}
+.ev:hover{background:var(--panel2)}.ev[aria-pressed=true]{background:var(--panel2);border-color:var(--gold)}
+.day{font-weight:700;font-size:26px;line-height:1;text-align:center;color:var(--gold)}.day small{display:block;font-size:12px;font-weight:500;color:var(--mute);margin-top:4px}
+.ev b{display:block;font-weight:600}.ev span{color:var(--mute);font-size:14px}
+.ev .new{background:var(--gold);color:#111;font-size:11px;border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:2px;font-weight:700}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.card header{padding:22px;background:linear-gradient(180deg,#1d1a14,var(--panel));border-bottom:1px solid var(--line)}
+.kind{color:var(--gold);font-size:13px;font-weight:500}
+.when{display:flex;gap:10px 18px;flex-wrap:wrap;margin-top:12px;font-weight:500;align-items:center}.when span{white-space:nowrap}
+.cd{background:var(--gold);color:#111;border-radius:6px;padding:2px 10px;font-weight:600}
+.sec{padding:18px 22px;border-top:1px solid var(--line)}.sec:first-of-type{border-top:0}
+.sec h3{margin-bottom:10px;color:var(--mute);font-size:14px;font-weight:500}
+dl{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:6px 14px;margin:0}
+dt{color:var(--mute)}dd{margin:0;overflow-wrap:anywhere}
+.cl{list-style:none;padding:0;margin:0}.cl label{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer}
+.cl input{width:22px;height:22px;accent-color:var(--gold);flex:none}.cl input:checked+span{text-decoration:line-through;color:var(--mute)}
+.prog{height:6px;background:var(--line);border-radius:9px;overflow:hidden;margin:2px 0 8px}.prog i{display:block;height:100%;background:var(--gold)}
+.empty{padding:28px;text-align:center;color:var(--mute)}
+.manual{margin-top:28px}
+@media(max-width:480px){.linkbox{grid-template-columns:minmax(0,1fr)}dl{grid-template-columns:minmax(0,1fr)}dt{margin-top:6px}.nav{grid-template-columns:minmax(0,1fr)}.nav .ghost{order:2}}
+
+
+/* zakładki panelu DJ-a */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 24px;overflow-x:auto}
+.tabs a{flex:none;min-height:48px;display:flex;align-items:center;padding:0 16px;color:var(--mute);text-decoration:none;font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs a[aria-current=page]{color:var(--gold);border-color:var(--gold)}
+/* kalendarz */
+.calwrap{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:980px){.calwrap{grid-template-columns:minmax(0,1fr)}}
+.cal{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.calhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.calhead h2{font-size:22px;text-transform:capitalize}
+.ib{width:44px;height:44px;border-radius:8px;border:1px solid var(--line2);background:none;cursor:pointer;display:grid;place-items:center}.ib svg{width:20px;height:20px}
+.dow,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.dow span{text-align:center;font-size:12px;color:var(--mute);padding:4px 0}
+.dc{min-height:86px;border-radius:8px;background:var(--field);border:1px solid transparent;padding:6px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:3px;color:var(--ink);font-size:14px;position:relative}
+.dc.out{opacity:.3}.dc.past{opacity:.5}
+.dc.today .n{background:var(--ink);color:#111;border-radius:5px;padding:0 5px}
+.dc.sel{border-color:var(--gold)}
+.dc.free{box-shadow:inset 0 -3px 0 var(--ok)}.dc.busy{box-shadow:inset 0 -3px 0 var(--red)}
+.dc .n{font-weight:600;align-self:flex-start}
+.pill{display:block;background:var(--gold);color:#111;border-radius:4px;padding:1px 5px;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dotm{display:none;width:7px;height:7px;border-radius:50%;background:var(--gold)}
+@media(max-width:620px){.dc{min-height:52px;align-items:center;padding:6px 2px}.pill{display:none}.dotm{display:block}.dc .n{align-self:center}}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--mute)}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.daypanel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+.daypanel h3{font-size:20px;color:var(--ink);margin-bottom:4px}.daypanel h3::first-letter{text-transform:uppercase}
+.av{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:6px;margin:12px 0 18px}
+.av button{min-height:44px;border-radius:8px;border:1px solid var(--line2);background:var(--field);cursor:pointer;font-weight:600;font-size:14px}
+.av button[aria-pressed=true][data-v=free]{border-color:var(--ok);color:var(--ok)}.av button[aria-pressed=true][data-v=busy]{border-color:var(--red);color:var(--red)}.av button[aria-pressed=true][data-v=unk]{border-color:var(--ink)}.av button[aria-pressed=true][data-v=tentative]{border-color:#f0a030;color:#f0a030}
+.mini{display:block;width:100%;text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:8px;cursor:pointer}
+.mini b{display:block}.mini span{color:var(--mute);font-size:14px}
+/* profil */
+.profwrap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:980px){.profwrap{grid-template-columns:minmax(0,1fr)}}
+.pub{position:sticky;top:84px}
+.pubcard{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.pubtop{padding:24px;background:linear-gradient(180deg,#1d1a14,var(--panel));display:flex;gap:16px;align-items:center}
+.avatar{width:84px;height:84px;border-radius:50%;flex:none;background:#0b0b0b;border:2px solid var(--gold);overflow:hidden;display:grid;place-items:center}
+.avatar img{width:100%;height:100%;object-fit:cover}.avatar svg{width:60px;height:60px;color:var(--gold)}
+.pubtop h2{font-size:24px}.pubtop p{margin:4px 0 0;color:var(--mute)}
+.pubbody{padding:20px 24px}
+.pubbody p{white-space:pre-line;margin:0 0 16px}
+.tagl{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}.tagl span{border:1px solid var(--line2);border-radius:6px;padding:2px 10px;font-size:13px}
+.tagl.g span{border-color:#e9ac4366;color:var(--gold)}
+.counter{text-align:right}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--gold);color:#111;font-weight:600;padding:12px 20px;border-radius:10px;z-index:20;box-shadow:0 10px 30px #0008}
+
+/* logowanie */
+.login{min-height:calc(100vh - 66px);display:grid;place-items:center;padding:32px 16px;background:radial-gradient(60% 50% at 50% 0%,#e9ac4322,transparent)}
+.lcard{width:min(100%,440px);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(22px,4vw,40px)}
+.lcard .logo{justify-content:center;font-size:26px;margin-bottom:8px}
+.lcard h1{font-size:26px;text-align:center;margin-bottom:6px}
+.sso{width:100%;min-height:54px;border-radius:10px;font-weight:600;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;margin-top:12px}
+.sso.a{background:#fff;color:#000;border:0}.sso.g{background:var(--field);color:var(--ink);border:1px solid var(--line2)}
+.or{display:flex;align-items:center;gap:12px;color:var(--mute);font-size:14px;margin:22px 0}.or::before,.or::after{content:'';flex:1;height:1px;background:var(--line)}
+/* google sync */
+.gsync{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:18px}
+@media(max-width:620px){.gsync{grid-template-columns:minmax(0,1fr)}}
+.gsync b{display:block}.gsync p{margin:2px 0 0;color:var(--mute);font-size:14px}
+.tog{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px}.tog label{display:flex;gap:8px;align-items:center;min-height:36px;font-size:14px;cursor:pointer}.tog input{width:20px;height:20px;accent-color:var(--gold)}
+.on{color:var(--ok);font-weight:600}
+.pill.gg{background:#3a3a3a;color:#ddd}
+.dc.gbusy{box-shadow:inset 0 -3px 0 #777}
+
+/* statusy, historia, konto klienta, oceny */
+.st{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:1px 9px;border:1px solid;white-space:nowrap}
+.st.w{color:var(--gold);border-color:#e9ac4388}.st.c{color:var(--ok);border-color:#5fd39a88}.st.p{color:#9fb7ff;border-color:#9fb7ff88}
+.ev .st{margin-left:6px;vertical-align:2px}
+.stat{background:#e9ac4312}.stat.okb{background:#5fd39a10}.stat.pc{background:#9fb7ff10}
+.stat b{display:block;font-size:16px}.stat p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.chg{list-style:none;padding:0;margin:10px 0 0}.chg li{padding:6px 10px;border-left:3px solid var(--gold);background:var(--panel2);margin-bottom:6px;border-radius:0 6px 6px 0;font-size:14px}
+.hist{list-style:none;margin:0;padding:0}.hist li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;padding:6px 0;font-size:14px;border-bottom:1px dashed var(--line)}.hist li:last-child{border:0}.hist time{color:var(--mute);white-space:nowrap}
+.editf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;margin-top:12px}@media(max-width:480px){.editf{grid-template-columns:minmax(0,1fr)}}
+.acct{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:18px;text-align:left;margin:20px 0}
+.acct h3{font-size:18px;margin-bottom:4px}
+.pw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.mail{background:#f6f6f2;color:#1a1a1a;border-radius:10px;overflow:hidden;text-align:left;margin-top:12px;font-size:14px}
+.mail .mh{padding:12px 16px;border-bottom:1px solid #ddd;background:#ececE6}.mail .mh div{color:#555}.mail .mh b{color:#111}
+.mail .mb{padding:18px 16px}.mail .mb h4{margin:0 0 8px;font-size:18px}.mail dl{grid-template-columns:minmax(0,8em) minmax(0,1fr)}.mail dt{color:#666}
+.mail .mbtn{display:inline-block;background:#e9ac43;color:#111;font-weight:600;border-radius:6px;padding:8px 14px;margin-top:14px}
+details.mx summary{cursor:pointer;color:var(--gold);font-weight:600;min-height:44px;display:flex;align-items:center}
+.cwrap{max-width:860px;margin:0 auto;padding:24px max(4vw,16px) 48px}
+.cev{margin-bottom:16px}
+.cev header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start}
+.stars{display:flex;gap:4px;margin:6px 0 14px}.stars button{width:48px;height:48px;border:1px solid var(--line2);background:var(--field);border-radius:8px;font-size:24px;color:#555;cursor:pointer;line-height:1}
+.stars button.on{color:var(--gold);border-color:var(--gold)}
+.rv{border-top:1px solid var(--line);padding:14px 0}.rv:first-child{border:0}.rv .g{color:var(--gold);letter-spacing:2px}.rv p{margin:6px 0 4px;white-space:normal}
+.ver{font-size:12px;color:var(--ok)}
+
+/* powiadomienia i czat */
+.hrow{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.bellw{position:relative}
+.bell{width:48px;height:48px;border-radius:10px;border:1px solid var(--line2);background:var(--panel);cursor:pointer;display:grid;place-items:center;position:relative}
+.bell svg{width:22px;height:22px}.bell .cnt{position:absolute;top:-6px;right:-6px;background:var(--gold);color:#111;font-size:12px;font-weight:700;border-radius:999px;min-width:20px;height:20px;display:grid;place-items:center;padding:0 5px}
+.nlist{position:absolute;left:0;top:56px;width:min(92vw,380px);background:var(--panel);border:1px solid var(--line2);border-radius:12px;box-shadow:0 20px 50px #000a;z-index:15;padding:6px;max-height:420px;overflow:auto}
+.nlist button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:10px 12px;cursor:pointer;color:var(--ink)}
+.nlist button:hover{background:var(--panel2)}.nlist button.un{background:#e9ac4312}.nlist small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
+.push{position:fixed;top:14px;right:14px;width:min(92vw,360px);background:#2a2a2acc;backdrop-filter:blur(14px);border:1px solid #444;border-radius:16px;padding:12px 14px;z-index:30;display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;cursor:pointer;box-shadow:0 16px 40px #000a;color:#fff;text-align:left;font:inherit}
+.push svg{width:36px;height:36px}.push small{color:#bbb;font-size:12px}.push b{display:block;font-size:14px}.push span{font-size:14px;display:block;color:#eee}
+@media(prefers-reduced-motion:no-preference){.push{animation:pin .35s ease}@keyframes pin{from{transform:translateY(-120%)}}}
+.chat{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow:auto;padding:4px 2px 10px}
+.msg{max-width:82%;padding:9px 12px;border-radius:12px;font-size:15px;line-height:1.4}
+.msg time{display:block;font-size:11px;color:var(--mute);margin-top:3px}
+.msg.me{align-self:flex-end;background:#e9ac4322;border:1px solid #e9ac4355;border-bottom-right-radius:4px}
+.msg.them{align-self:flex-start;background:var(--panel2);border:1px solid var(--line);border-bottom-left-radius:4px}
+.chatf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.unr,.ev .unr{background:var(--gold);color:#111;border-radius:999px;font-size:11px;font-weight:700;padding:0 7px;margin-left:6px}
+
+/* wyjazd */
+.trip{background:linear-gradient(180deg,#e9ac4314,transparent)}
+.tripbig{display:flex;gap:14px 26px;flex-wrap:wrap;align-items:flex-end;margin:4px 0 10px}
+.tripbig div small{display:block;color:var(--mute);font-size:13px}.tripbig div b{font-size:28px;font-weight:700;line-height:1.1}.tripbig .dep b{color:var(--gold)}
+.warn{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;background:#ff6b5e14;border:1px solid #ff6b5e55;border-radius:10px;padding:10px 12px;margin:12px 0;font-size:14px}
+.warn svg{width:22px;height:22px;color:var(--red)}.warn a{color:var(--ink);font-weight:600}
+.okline{color:var(--ok);font-weight:600;font-size:14px;margin:12px 0}
+.plan{list-style:none;margin:12px 0 0;padding:0;font-size:14px}.plan li{display:grid;grid-template-columns:118px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-top:1px dashed var(--line)}
+.plan time{color:var(--mute);white-space:nowrap}.plan button{background:none;border:1px solid var(--line2);border-radius:6px;color:var(--mute);font-size:12px;padding:4px 8px;cursor:pointer;min-height:32px}
+@media(max-width:480px){.plan li{grid-template-columns:minmax(0,1fr) auto}.plan time{grid-column:1/-1}}
+.onway{display:flex;gap:10px;align-items:center;font-weight:600;color:var(--ok)}.onway i{width:10px;height:10px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px #5fd39a33}
+.modal{position:fixed;inset:0;background:#000b;z-index:40;display:grid;place-items:center;padding:16px}
+.modal>div{width:min(100%,440px);background:var(--panel);border:1px solid var(--line2);border-radius:16px;padding:22px}
+.modal ul{margin:10px 0 18px;padding-left:20px;color:var(--mute)}
+
+/* wybór na wejściu */
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-height:calc(100vh - 66px)}
+.door{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding:clamp(28px,5vw,72px);text-decoration:none;color:var(--ink);min-height:420px}
+.door h1{font-size:clamp(32px,4.4vw,60px);line-height:1.02}
+.door p{margin:0;max-width:30em;font-size:clamp(16px,1.4vw,19px)}
+.door .btn{align-self:flex-start;margin-top:8px}
+.door.dj{background:radial-gradient(80% 60% at 70% 30%,#e9ac4326,transparent),var(--bg)}
+.door.dj p{color:#c9c9c2}
+.door.cl{background:var(--gold);color:#111}.door.cl .tagline{color:#111;opacity:.75}
+.door.cl .btn{background:#111;color:var(--gold);box-shadow:none}
+.door .tagline{text-align:left;margin:0}
+.door .art{position:absolute;top:-8%;right:-12%;width:min(70%,460px);aspect-ratio:1;opacity:.9;pointer-events:none}
+.door.cl .art{opacity:.22}
+.door:hover .btn{transform:translateX(4px)}.door .btn{transition:transform .2s}
+@media(prefers-reduced-motion:no-preference){.door.dj .art{animation:sp 18s linear infinite}}
+.door:focus-visible{outline:3px solid var(--gold);outline-offset:-6px}
+.door.cl:focus-visible{outline-color:#111}
+@media(max-width:760px){.split{grid-template-columns:minmax(0,1fr);min-height:0}.door{min-height:340px}.door .art{width:55%;top:-6%;right:-10%}.door.dj .art{opacity:.35}}
+
+/* klan */
+.avbox{border-radius:10px;padding:12px 14px;margin:-6px 0 18px;font-size:15px;border:1px solid var(--line2);background:var(--panel2)}
+.avbox.ok{border-color:#5fd39a66;background:#5fd39a10}.avbox.ok b{color:var(--ok)}
+.avbox.wait{border-color:#e9ac4366;background:#e9ac4312}.avbox.wait b{color:var(--gold)}
+.avbox.no{border-color:#ff6b5e66;background:#ff6b5e10}.avbox.no b{color:var(--red)}
+.avbox p{margin:4px 0 0;color:var(--mute)}.avbox .acts{margin-top:10px}
+.avbox .lc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
+.linkb{background:none;border:0;color:var(--gold);font-weight:600;cursor:pointer;padding:8px 0;text-decoration:underline;min-height:44px}
+.refb{display:inline-flex;gap:8px;align-items:center;background:#e9ac4318;border:1px solid #e9ac4355;color:var(--gold);border-radius:999px;padding:4px 12px;font-size:14px;font-weight:600;margin-bottom:10px}
+.mlist{display:grid;gap:10px;margin:10px 0 26px}
+.mcard{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px}
+.mcard svg{width:52px;height:52px;color:var(--gold)}.mcard b{display:block;font-size:17px}.mcard span{color:var(--mute);font-size:14px;display:block}
+.mcard.rec{border-color:#e9ac4366}
+@media(max-width:480px){.mcard{grid-template-columns:44px minmax(0,1fr)}.mcard .btn{grid-column:1/-1}}
+.dc.tent{box-shadow:inset 0 -3px 0 #f0a030;background-image:repeating-linear-gradient(135deg,transparent 0 6px,#e9ac430d 6px 12px)}
+
+.bdg,.mcard .bdg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.bdg i{white-space:nowrap;font-style:normal;font-size:12px;color:var(--ok);border:1px solid #5fd39a55;border-radius:999px;padding:1px 8px}
+.mcard{grid-template-columns:52px minmax(0,1fr)}.mact{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.cbf{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px}
+@media(max-width:520px){.cbf{grid-template-columns:minmax(0,1fr)}.mact .btn{flex:1 1 100%}}
+.nowrap{white-space:nowrap;opacity:.8;font-weight:500}
+.ctab{width:100%;border-collapse:collapse;font-size:14px}.ctab th{text-align:left;color:var(--mute);font-weight:500;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}.ctab td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}.ctab .num{text-align:right;white-space:nowrap}
+.verl{list-style:none;margin:0;padding:0;font-size:15px}.verl li{padding:6px 0 6px 28px;position:relative;color:var(--mute)}.verl li::before{content:'';position:absolute;left:0;top:9px;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line2)}
+.verl li.on{color:var(--ink)}.verl li.on::before{background:var(--ok);border-color:var(--ok);box-shadow:inset 0 0 0 4px var(--panel2)}
+
+.srow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr) minmax(0,.8fr);gap:0 14px;align-items:end}
+@media(max-width:860px){.srow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}@media(max-width:480px){.srow{grid-template-columns:minmax(0,1fr)}}
+select{width:100%;min-height:52px;border:1px solid var(--line);border-radius:8px;background:var(--field);padding:12px 16px;color:var(--ink);font-size:16px}
+select:focus{border-color:var(--gold);outline:none;box-shadow:0 0 0 3px #e9ac4326}
+.bad select{border-color:var(--red)}
+/* strona główna */
+.home section{padding:clamp(40px,7vw,96px) max(4vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.hhero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:clamp(24px,5vw,64px);align-items:center;position:relative;overflow:hidden}
+.hhero::before{content:'';position:absolute;right:-10%;top:10%;width:70%;height:90%;background:radial-gradient(closest-side,#e9ac4333,transparent);pointer-events:none}
+.hhero h1{font-size:clamp(26px,3.3vw,44px);line-height:1.12;line-height:1.02;margin:16px 0 18px}
+.lead{font-size:clamp(17px,1.6vw,20px);color:#c9c9c2;max-width:34em;margin:0 0 28px}
+.ctas{display:flex;gap:12px;flex-wrap:wrap}
+.free{margin-top:16px;color:var(--mute);font-size:14px}
+.phonewrap{position:relative;display:flex;justify-content:center}
+.phonef{width:min(100%,330px);aspect-ratio:9/18.5;background:#050505;border:2px solid #2e2e2e;border-radius:42px;padding:12px;box-shadow:0 40px 80px #000a,0 0 0 8px #141414;position:relative;z-index:1}
+.screen{height:100%;border-radius:32px;background:var(--panel);overflow:hidden;display:flex;flex-direction:column;font-size:13px}
+.scr-top{padding:16px 16px 14px;background:linear-gradient(180deg,#1d1a14,var(--panel));border-bottom:1px solid var(--line)}
+.scr-top b{display:block;font-size:19px;margin:4px 0 8px}
+.scr-row{padding:11px 16px;border-bottom:1px solid var(--line)}.scr-row small{display:block;color:var(--mute);font-size:11px}
+.scr-btns{display:flex;gap:6px;margin-top:8px}.scr-btns i{font-style:normal;background:var(--gold);color:#111;border-radius:6px;padding:5px 10px;font-weight:600;font-size:12px}.scr-btns i+i{background:none;color:var(--ink);border:1px solid var(--line2)}
+.scr-ck{display:flex;gap:8px;align-items:center;margin-top:6px}.scr-ck span{width:14px;height:14px;border-radius:4px;border:1.5px solid var(--line2);flex:none}.scr-ck span.y{background:var(--gold);border-color:var(--gold)}
+.vinyl{position:absolute;width:62%;aspect-ratio:1;left:-14%;bottom:6%;z-index:0;opacity:.9}
+@media(prefers-reduced-motion:no-preference){.vinyl{animation:sp 14s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}}
+@media(max-width:860px){.hhero{grid-template-columns:minmax(0,1fr)}.phonef{width:min(78%,300px)}}
+.mess{background:var(--panel);border-block:1px solid var(--line)}
+.mess .in{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.mess p{margin:0;color:var(--mute)}.mess b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px;font-weight:600}
+@media(max-width:760px){.mess .in{grid-template-columns:minmax(0,1fr)}}
+.h2c{max-width:40em;margin-bottom:36px}.h2c h2{font-size:clamp(28px,3.6vw,42px)}.h2c p{color:var(--mute);margin:12px 0 0;font-size:17px}
+.flow{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;counter-reset:s}
+.flow li{position:relative;padding:0 22px 0 0}
+.flow li::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1.5px solid var(--gold);color:var(--gold);font-weight:600;margin-bottom:16px;background:var(--bg);position:relative;z-index:1}
+.flow li:not(:last-child)::after{content:'';position:absolute;top:22px;left:44px;right:0;height:1.5px;background:var(--line2)}
+.flow b{display:block;font-size:18px;margin-bottom:6px;font-weight:600}.flow p{margin:0;color:var(--mute)}
+@media(max-width:860px){.flow{grid-template-columns:minmax(0,1fr);gap:24px}.flow li{padding:0 0 0 62px}.flow li::before{position:absolute;left:0;top:-4px;margin:0}.flow li:not(:last-child)::after{left:21px;top:44px;bottom:-24px;right:auto;width:1.5px;height:auto}}
+.feat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.feat div{background:var(--panel);padding:26px}
+.feat b{display:block;font-size:18px;margin-bottom:8px;font-weight:600}.feat p{margin:0;color:var(--mute)}
+.soon{display:inline-block;font-size:12px;color:var(--gold);border:1px solid var(--gold);border-radius:999px;padding:0 8px;margin-left:6px;vertical-align:3px;font-weight:500}
+@media(max-width:860px){.feat{grid-template-columns:minmax(0,1fr)}}
+.found{background:linear-gradient(180deg,#17140e,var(--bg))}
+.found .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:start}
+@media(max-width:860px){.found .in{grid-template-columns:minmax(0,1fr)}}
+.perks{list-style:none;padding:0;margin:22px 0 0}.perks li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;margin-bottom:16px}.perks svg{width:24px;height:24px;color:var(--gold)}
+.perks b{display:block;font-weight:600}.perks span{color:var(--mute)}
+.clients .in{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:32px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:clamp(22px,4vw,44px)}
+@media(max-width:860px){.clients .in{grid-template-columns:minmax(0,1fr)}}
+.inl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}@media(max-width:480px){.inl{grid-template-columns:minmax(0,1fr)}}
+.faq details{border-bottom:1px solid var(--line);padding:4px 0}
+.faq summary{cursor:pointer;min-height:56px;display:flex;align-items:center;justify-content:space-between;gap:16px;font-weight:600;font-size:17px;list-style:none}
+.faq summary::-webkit-details-marker{display:none}.faq summary::after{content:'+';color:var(--gold);font-size:24px;font-weight:400}
+.faq details[open] summary::after{content:'–'}
+.faq p{margin:0 0 18px;color:var(--mute);max-width:62ch}
+.foot{border-top:1px solid var(--line);padding:28px max(4vw,16px)!important;color:var(--mute);font-size:14px}
+.foot .in{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
+.ok-msg{color:var(--ok);font-weight:600;margin-top:10px}
+@media(prefers-reduced-motion:no-preference){.step-in{animation:fi .25s ease}@keyframes fi{from{opacity:0;transform:translateY(6px)}}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="disc" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#0b0b0b" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="13" fill="none" stroke="currentColor" stroke-opacity=".35"/><circle cx="20" cy="20" r="9" fill="none" stroke="currentColor" stroke-opacity=".35"/><circle cx="20" cy="20" r="5.5" fill="#e9ac43"/><circle cx="20" cy="20" r="1.6" fill="#0b0b0b"/><path d="M8 13a14 14 0 0 1 7-6" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="arR" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="arL" viewBox="0 0 24 24"><path d="M20 12H5m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="ok" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="bellI" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="warnI" viewBox="0 0 24 24"><path d="M12 3 2.5 20h19z M12 10v4.5 M12 17.2v.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="hp" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="3" y="14" width="4" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="17" y="14" width="4" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+</svg>
+
+<div class="bar">
+  <a class="logo" href="#start"><svg style="color:var(--ink)"><use href="#disc"/></svg>gramoffon</a>
+  <nav class="seg" aria-label="Widok prototypu">
+    <a href="#start" id="tabS">Strona główna</a>
+    <a href="#klient" id="tabK">Link klienta</a>
+    <a href="#logowanie" id="tabL">Logowanie DJ-a</a>
+    <a href="#konto" id="tabA">Konto klienta</a>
+    <a href="#dj" id="tabD">Panel DJ-a<span class="badge" id="nb" hidden>0</span></a>
+  </nav>
+</div>
+
+
+
+<main id="vW">
+  <div class="split">
+    <a class="door dj" href="#dla-dj">
+      <svg class="art" viewBox="0 0 40 40" style="color:#3a3a3a" aria-hidden="true"><use href="#disc"/></svg>
+      <p class="tagline">Dla DJ-ów i artystów</p>
+      <h1>Jestem DJ&#8209;em</h1>
+      <p>Centrum dowodzenia: klienci, ustalenia, kalendarz i wyjazdy w jednym miejscu.</p>
+      <span class="btn"><span>Dla DJ-a</span><svg><use href="#arR"/></svg></span>
+    </a>
+    <a class="door cl" href="#dla-klienta">
+      <svg class="art" viewBox="0 0 40 40" style="color:#111" aria-hidden="true"><use href="#disc"/></svg>
+      <p class="tagline">Dla organizujących imprezę</p>
+      <h1>Szukam DJ&#8209;a na swoją imprezę</h1>
+      <p>Wesele, 18-stka, urodziny albo bankiet. Wszystko, co ustalisz z DJ-em, czarno na białym.</p>
+      <span class="btn"><span>Dla organizatora</span><svg><use href="#arR"/></svg></span>
+    </a>
+  </div>
+</main>
+
+<main id="vC" class="home" hidden>
+  <section><div class="in hhero">
+    <div style="position:relative;z-index:1">
+      <p class="tagline" style="text-align:left">Dla organizujących imprezę</p>
+      <h1>Twoja impreza. Wszystkie ustalenia z DJ&#8209;em w jednym miejscu.</h1>
+      <p class="lead"><b style="color:var(--ink)">Godziny, adres, muzyka, kwota i zaliczka, potwierdzone przez DJ-a.</b> Bez szukania w SMS-ach i bez „przecież mówiliśmy inaczej”.</p>
+      <div class="ctas"><button type="button" class="btn" id="toSearch"><span>Znajdź wolnego DJ-a</span><svg><use href="#arR"/></svg></button><a class="btn ghost" href="#konto">Załóż darmowe konto</a></div>
+      <p class="free">Dla organizatorów zawsze za darmo. Formularz u DJ-a wypełnisz nawet bez konta.</p>
+    </div>
+    <div class="phonewrap" aria-hidden="true">
+      <svg class="vinyl" viewBox="0 0 40 40" style="color:#3a3a3a"><use href="#disc"/></svg>
+      <div class="phonef"><div class="screen">
+        <div class="scr-top"><span class="kind" style="font-size:11px">Wesele · DJ Arek Kalas</span><b>Wesele Oli i Kuby</b><span>14 cze, 17:00–04:00</span> <span class="st c" style="font-size:11px;margin-left:4px">potwierdzone</span></div>
+        <div class="scr-row" style="background:#5fd39a12"><div class="onway" style="font-size:13px"><i></i>DJ jest w drodze</div><small style="margin-top:4px">Przyjazd na salę ok. 15:30</small></div>
+        <div class="scr-row"><small>Ustalenia</small>Sala Pod Lipami, Międzyrzecz<br>Do 4:00 · 3200 zł · zaliczka 800 zł</div>
+        <div class="scr-row"><small>Wiadomości</small><div class="msg them" style="font-size:12px;max-width:100%;margin-top:6px">Pierwszy taniec mam już w playliście.</div></div>
+        <div class="scr-row" style="border:0"><small>Historia</small>DJ potwierdził ustalenia · 12.03</div>
+      </div></div>
+    </div>
+  </div></section>
+
+  <section class="mess"><div class="in">
+    <div><b>„Mówiliśmy do czwartej czy do trzeciej?”</b><p>Ustalenia rozrzucone po SMS-ach, Messengerze i rozmowach przez telefon.</p></div>
+    <div><b>„Czy DJ w ogóle pamięta o nas?”</b><p>Tydzień przed weselem nie wiesz, czy wszystko jest dograne.</p></div>
+    <div><b>Tu masz to na piśmie</b><p>DJ potwierdza ustalenia, a każda zmiana wymaga twojej zgody.</p></div>
+  </div></section>
+
+  <section><div class="in">
+    <div class="h2c"><h2>Co daje ci konto</h2></div>
+    <div class="feat">
+      <div><b>Ustalenia na piśmie</b><p>Godziny, adres, muzyka, kwota i zaliczka potwierdzone przez DJ-a. Kopia zawsze w twoim mailu.</p></div>
+      <div><b>Zmiany tylko za twoją zgodą</b><p>Jeśli DJ coś zmieni, dostajesz powiadomienie i akceptujesz albo nie. Historia zostaje.</p></div>
+      <div><b>„DJ jest w drodze”</b><p>W dniu imprezy wiesz, kiedy DJ wyjechał i o której będzie na sali.</p></div>
+      <div><b>Czat z DJ-em</b><p>Pytania o pierwszy taniec, tort czy przerwy w jednym miejscu, przy twojej imprezie.</p></div>
+      <div><b>Ocena po imprezie</b><p>Oceniasz DJ-a, a inni widzą, że opinię wystawił prawdziwy klient po prawdziwej imprezie.</p></div>
+      <div><b>Za darmo, zawsze</b><p>Organizatorzy nic nie płacą. Ani za konto, ani później za wyszukiwanie DJ-ów.</p></div>
+    </div>
+  </div></section>
+
+  <section style="padding-top:0"><div class="in">
+    <div class="h2c"><h2>Jak to działa</h2><p>Z DJ-em dogadujesz się jak zawsze. gramoffon pilnuje, żeby nic się nie zgubiło.</p></div>
+    <ol class="flow">
+      <li><b>Rozmawiasz z DJ-em</b><p>Termin i kwota, tak jak zawsze, przez telefon.</p></li>
+      <li><b>Dostajesz link</b><p>DJ wysyła ci go SMS-em albo pokazuje kod QR.</p></li>
+      <li><b>Wpisujesz szczegóły</b><p>Cztery krótkie kroki, bez zakładania konta.</p></li>
+      <li><b>DJ potwierdza</b><p>Dostajesz maila. Z kontem masz wszystko pod ręką do dnia imprezy.</p></li>
+    </ol>
+  </div></section>
+
+  <section id="szukaj-sec" style="padding-top:0"><div class="in">
+    <div class="panel" style="padding:clamp(20px,3.5vw,40px)">
+      <div class="h2c" style="margin-bottom:22px"><h2>Znajdź wolnego DJ-a</h2><p>Podaj datę i miejscowość. Pokażemy DJ-ów, którzy mają ten dzień wolny i dojeżdżają do ciebie.</p></div>
+      <form id="srch" novalidate><div class="srow">
+        <div class="f" data-req="d"><label class="req" for="sDate">Data imprezy</label><input type="date" id="sDate"><div class="err">Podaj datę.</div></div>
+        <div class="f" data-req="t"><label class="req" for="sTown">Miejscowość</label><select id="sTown"><option value="">Wybierz…</option></select><div class="err">Wybierz miejscowość.</div></div>
+        <div class="f"><label for="sType">Rodzaj imprezy</label><select id="sType"><option value="">Dowolny</option></select></div>
+        <div class="f"><span class="lbl" aria-hidden="true">&nbsp;</span><button class="btn" type="submit" style="width:100%">Szukaj</button></div>
+      </div></form>
+      <p class="note" style="margin:0">Prototyp: spróbuj 5 gru + Międzyrzecz, 19 gru + Skwierzyna albo 18 gru (nikt nie jest wolny).</p>
+      <div id="sRes" aria-live="polite"></div>
+    </div>
+  </div></section>
+
+  <section class="clients"><div class="in">
+    <div><h2 style="font-size:clamp(22px,2.6vw,30px)">Nie ma twojej miejscowości?</h2><p style="color:var(--mute);margin:12px 0 0">Na razie działamy w lubuskim i zachodniej Wielkopolsce. Zostaw e-mail, damy znać, gdy pojawią się DJ-e w twojej okolicy.</p></div>
+    <form id="cliSign" novalidate><div class="f" data-req="mail" style="margin:0"><label for="c_mail">E-mail</label><div class="inl"><input type="text" id="c_mail" name="mail" inputmode="email" autocomplete="email" placeholder="adres@przyklad.pl"><button class="btn" type="submit">Daj znać</button></div><div class="err">Podaj poprawny adres e-mail.</div></div><div id="cliOk" aria-live="polite"></div></form>
+  </div></section>
+
+  <section class="faq"><div class="in" style="max-width:820px">
+    <div class="h2c"><h2>Pytania</h2></div>
+    <details><summary>Jak działa wyszukiwarka?</summary><p>Pokazujemy tylko DJ-ów, którzy sami oznaczyli wybrany dzień jako wolny i dojeżdżają do twojej miejscowości. Wybierasz jednego, a on potwierdza termin przed rezerwacją. Na razie działamy w lubuskim i zachodniej Wielkopolsce.</p></details>
+    <details><summary>Czy to coś kosztuje?</summary><p>Nie. Dla organizatorów imprez gramoffon jest darmowy.</p></details>
+    <details><summary>Czy muszę zakładać konto, żeby wypełnić formularz od DJ-a?</summary><p>Nie. Kopię ustaleń i tak dostaniesz mailem. Konto przydaje się, żeby widzieć zmiany, pisać z DJ-em i wystawić ocenę po imprezie.</p></details>
+    <details><summary>Kto widzi moje dane?</summary><p>Tylko DJ, któremu wysyłasz formularz. Szczegóły opisze polityka prywatności (w przygotowaniu).</p></details>
+    <details><summary>Mój DJ nie korzysta z gramoffon. Co mogę zrobić?</summary><p>Powiedz mu o nas. Dla DJ-ów start jest darmowy.</p></details>
+  </div></section>
+
+  <footer class="foot"><div class="in"><a class="logo" href="#start" style="font-size:16px"><svg style="color:var(--ink);width:28px;height:28px"><use href="#disc"/></svg>gramoffon</a><span>Prototyp strony. Treści i warunki do akceptacji.</span></div></footer>
+</main>
+
+<main id="vS" class="home" hidden>
+  <section><div class="in hhero">
+    <div style="position:relative;z-index:1">
+      <p class="tagline" style="text-align:left">Dla DJ-ów grających wesela i imprezy</p>
+      <h1>Jedyne takie centrum dowodzenia artysty, jakiego potrzebujesz.</h1>
+      <p class="lead"><b style="color:var(--ink)">My się wszystkim zajmiemy, a Ty po prostu zagraj imprezę.</b> Klienci, ustalenia, kalendarz, wyjazdy i checklisty w jednym miejscu. Dalej dzwonisz i dalej masz Kalendarz Google, tylko nic już nie ginie.</p>
+      <div class="ctas"><a class="btn" href="#logowanie"><span>Załóż darmowe konto DJ-a</span><svg><use href="#arR"/></svg></a><a class="btn ghost" href="#klient">Zobacz, co widzi klient</a></div>
+      <p class="free">Na start bez opłat. Zero prowizji od twoich klientów. Logowanie przez Apple albo Google.</p>
+    </div>
+    <div class="phonewrap" aria-hidden="true">
+      <svg class="vinyl" viewBox="0 0 40 40" style="color:#3a3a3a"><use href="#disc"/></svg>
+      <div class="phonef"><div class="screen">
+        <div class="scr-top"><span class="kind" style="font-size:11px">18-stka · wypełnił klient</span><b>18-stka Oskara</b><span>16 sty, 20:00–03:00</span> <span class="cd" style="font-size:11px;margin-left:4px">Za 54 dni</span></div>
+        <div class="scr-row"><small>Gdzie</small>Remiza OSP, ul. Strażacka 3, Trzciel<div class="scr-btns"><i>Nawiguj</i><i>Kalendarz</i></div></div>
+        <div class="scr-row"><small>Muzyka</small>Rap, club, hity z TikToka</div>
+        <div class="scr-row"><small>Kasa</small>1500 zł · zaliczka 300 zł</div>
+        <div class="scr-row" style="border:0"><small>Checklista 2/6</small><div class="scr-ck"><span class="y"></span>Zaliczka wpłacona</div><div class="scr-ck"><span class="y"></span>Spakowane: Nagłośnienie</div><div class="scr-ck"><span></span>Umowa wysłana</div></div>
+      </div></div>
+    </div>
+  </div></section>
+
+  <section class="mess"><div class="in">
+    <div><b>„To o której pan przyjedzie?”</b><p>Telefon dzień przed imprezą. Adres w Messengerze, godziny w SMS-ie, lista utworów na kartce w aucie.</p></div>
+    <div><b>„Przecież mówiliśmy do czwartej.”</b><p>Nie mówiliście. W gramoffonie każda zmiana ustaleń wymaga akceptacji obu stron i zostaje w historii.</p></div>
+    <div><b>Mikrofon został w domu.</b><p>Nie z checklistą przed wyjazdem i przypomnieniem, o której ruszyć, żeby zdążyć mimo korków.</p></div>
+  </div></section>
+
+  <section id="jak"><div class="in">
+    <div class="h2c"><h2>Jak to działa</h2><p>Dogadujesz się z klientem jak zawsze, przez telefon. gramoffon wchodzi do gry po rozmowie.</p></div>
+    <ol class="flow">
+      <li><b>Rozmawiasz z klientem</b><p>Ustalacie termin i kwotę, tak jak teraz.</p></li>
+      <li><b>Wysyłasz link albo QR</b><p>Jeden stały link, np. grmfn.pl/dj/twoja-nazwa.</p></li>
+      <li><b>Klient wpisuje szczegóły</b><p>Cztery krótkie kroki na telefonie, bez zakładania konta.</p></li>
+      <li><b>Dostajesz kartę imprezy</b><p>Nawigacja, Kalendarz Google, checklista i przypomnienia.</p></li>
+    </ol>
+  </div></section>
+
+  <section style="padding-top:0"><div class="in">
+    <div class="feat" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));margin-bottom:56px">
+      <div><b>Klient nie chce nic wypełniać?</b><p>Wpisz imprezę sam w trakcie rozmowy. Klient dostaje ją mailem i tylko klika „akceptuję”.</p></div>
+      <div><b>Nie zmieniasz tego, jak pracujesz</b><p>Dalej dogadujesz się przez telefon. Imprezy same lądują w twoim Kalendarzu Google.</p></div>
+      <div><b>Ustalenia chronią też ciebie</b><p>Kwota, godziny, „czego nie grać”: wszystko potwierdzone przez klienta. Koniec sporów po imprezie.</p></div>
+    </div>
+    <div class="h2c"><h2>Wszystko, czego potrzebujesz przed imprezą</h2></div>
+    <div class="feat">
+      <div><b>Twój link i kod QR</b><p>Wysyłasz SMS-em albo pokazujesz na telefonie. Klient nie musi niczego instalować.</p></div>
+      <div><b>Karta imprezy</b><p>Adres, godziny, muzyka, utwory obowiązkowe, czego nie grać, kwota i zaliczka.</p></div>
+      <div><b>Kalendarz Google</b><p>Imprezy trafiają do twojego kalendarza. Koniec z podwójnymi rezerwacjami.</p></div>
+      <div><b>Wyjazd z korkami</b><p>Wiesz, o której ruszyć, żeby zdążyć się rozstawić. Telefon sam przypomni: czas jechać.</p></div>
+      <div><b>Checklista przed wyjazdem</b><p>Co zabierasz na daną salę i co już spakowane. Przypomnienie, zanim wyjedziesz.</p></div>
+      <div><b>Czat i „DJ w drodze”</b><p>Pytania klienta w jednym miejscu, a gdy ruszasz, klient dostaje info, że jedziesz.</p></div>
+      <div><b>Profil w wyszukiwarce <span class="soon">wkrótce</span></b><p>Klienci znajdą cię po mieście, terminie i rodzaju imprezy.</p></div>
+    </div>
+  </div></section>
+
+  <section class="found" id="zapis"><div class="in">
+    <div>
+      <p class="tagline" style="text-align:left">Program DJ-ów założycieli</p>
+      <h2 style="font-size:clamp(28px,3.6vw,42px);margin-top:12px">Wejdź jako jeden z pierwszych</h2>
+      <ul class="perks">
+        <li><svg><use href="#star"/></svg><div><b>Długi darmowy okres</b><span>Dla pierwszych DJ-ów, którzy pomogą rozkręcić gramoffon w swojej okolicy.</span></div></li>
+        <li><svg><use href="#star"/></svg><div><b>Kod polecający</b><span>Zaprosisz DJ-a, który zacznie grać przez gramoffon, a bonus dostaniecie obaj.</span></div></li>
+        <li><svg><use href="#star"/></svg><div><b>Wpływ na to, co budujemy</b><span>Grasz na imprezach, więc wiesz, czego brakuje. Mówisz, a my dorabiamy.</span></div></li>
+      </ul>
+      <p class="note">Dokładne warunki programu podamy przed startem.</p>
+    </div>
+    <div class="panel">
+      <h2 style="margin-bottom:20px">Zapisz się jako DJ</h2>
+      <form id="djSign" novalidate>
+        <div class="grid2">
+          <div class="f" data-req="stage"><label class="req" for="s_stage">Nazwa sceniczna</label><input type="text" id="s_stage" name="stage" placeholder="np. DJ Kalas"><div class="err">Podaj nazwę sceniczną.</div></div>
+          <div class="f" data-req="city"><label class="req" for="s_city">Miasto</label><input type="text" id="s_city" name="city" placeholder="np. Międzyrzecz"><div class="err">Podaj miasto.</div></div>
+        </div>
+        <div class="f" data-req="phone"><label class="req" for="s_phone">Numer telefonu</label><input type="tel" id="s_phone" name="phone" autocomplete="tel" placeholder="600 100 200"><small>Odezwiemy się, gdy twoje konto będzie gotowe.</small><div class="err">Podaj numer telefonu (9 cyfr).</div></div>
+        <div class="f"><label for="s_ref">Kod polecający</label><input type="text" id="s_ref" name="ref" placeholder="jeśli ktoś cię zaprosił"></div>
+        <div class="f" data-req="rodo"><label class="check"><input type="checkbox" name="rodo"><span>Zgadzam się na kontakt w sprawie konta. <span class="note">Treść klauzuli RODO do przygotowania z prawnikiem.</span></span></label><div class="err">Zaznacz zgodę, żeby się zapisać.</div></div>
+        <button class="btn" type="submit" style="width:100%"><span>Zapisz się</span><svg><use href="#arR"/></svg></button>
+        <div id="djSignOk" aria-live="polite"></div>
+      </form>
+    </div>
+  </div></section>
+
+
+  <section class="faq"><div class="in" style="max-width:820px">
+    <div class="h2c"><h2>Pytania</h2></div>
+    <details><summary>Ile to kosztuje?</summary><p>Na start nic. Później planujemy płatne pakiety dla DJ-ów, ale za klientów, których zdobędziesz sam przez swój link, nigdy nie zapłacisz.</p></details>
+    <details><summary>Czy bierzecie prowizję od imprezy?</summary><p>Nie. Żadnych procentów od twojej stawki.</p></details>
+    <details><summary>Czy klient musi zakładać konto?</summary><p>Nie. Otwiera twój link, wypełnia cztery krótkie kroki i gotowe.</p></details>
+    <details><summary>A jeśli klient nie chce nic wypełniać?</summary><p>Wpisujesz szczegóły sam, w trakcie rozmowy albo po niej. Karta imprezy wygląda tak samo.</p></details>
+    <details><summary>Czy to działa z Kalendarzem Google?</summary><p>Tak. Po podłączeniu widzisz w gramoffon terminy zajęte w Google, a imprezy z gramoffon trafiają do twojego Kalendarza Google. Nie przyjmiesz dwóch imprez na ten sam termin.</p></details>
+    <details><summary>Czy mogę mieć kilka profili, np. jako DJ i z zespołem?</summary><p>Tak. Na jednym logowaniu możesz prowadzić kilka profili.</p></details>
+  </div></section>
+
+  <footer class="foot"><div class="in"><a class="logo" href="#start" style="font-size:16px"><svg style="color:var(--ink);width:28px;height:28px"><use href="#disc"/></svg>gramoffon</a><span>Prototyp strony. Treści i warunki do akceptacji.</span></div></footer>
+</main>
+
+<main id="vK" hidden>
+  <div class="shell">
+    <aside class="side">
+      <p class="tagline">Wpisz szczegóły imprezy<br>dla swojego DJ-a</p>
+      <div class="djbox"><svg style="color:var(--gold)"><use href="#disc"/></svg><div><span class="note">Rezerwujesz u</span><b id="sideName">DJ Arek Kalas</b><span class="note" id="sideTypes">wesela, 18-stki, urodziny, bankiety</span></div></div>
+      <ol class="vsteps" id="vsteps"></ol>
+      <div class="help"><svg><use href="#hp"/></svg><div><b>Masz pytanie?</b><p>Zadzwoń do DJ-a, zanim coś wpiszesz na zgadywanie.</p><span class="phone">600 100 200</span></div></div>
+      <div class="glow" aria-hidden="true"><svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice">
+        <defs><radialGradient id="gl" cx="50%" cy="60%"><stop offset="0" stop-color="#e9ac43" stop-opacity=".45"/><stop offset="1" stop-color="#e9ac43" stop-opacity="0"/></radialGradient></defs>
+        <ellipse cx="220" cy="230" rx="240" ry="120" fill="url(#gl)"/>
+        <circle cx="110" cy="250" r="120" fill="#121212" stroke="#2c2c2c" stroke-width="2"/><circle cx="110" cy="250" r="95" fill="none" stroke="#222"/><circle cx="110" cy="250" r="70" fill="none" stroke="#222"/><circle cx="110" cy="250" r="22" fill="#e9ac43" opacity=".8"/>
+        <rect x="250" y="170" width="160" height="140" rx="10" fill="#151515" stroke="#2c2c2c"/>
+        <g fill="#0b0b0b" stroke="#3a3a3a"><circle cx="285" cy="200" r="11"/><circle cx="325" cy="200" r="11"/><circle cx="365" cy="200" r="11"/></g>
+        <g fill="#e9ac43"><rect x="276" y="235" width="18" height="6" rx="2"/><rect x="316" y="235" width="18" height="6" rx="2" opacity=".5"/><rect x="356" y="235" width="18" height="6" rx="2"/></g>
+        <g fill="#5aa8ff" opacity=".7"><rect x="276" y="255" width="18" height="6" rx="2"/><rect x="356" y="255" width="18" height="6" rx="2"/></g>
+      </svg></div>
+    </aside>
+    <section class="panel" id="formHost" aria-live="polite"></section>
+  </div>
+</main>
+
+
+<main id="vL" hidden>
+  <div class="login"><div class="lcard">
+    <a class="logo" href="#start"><svg style="color:var(--ink)"><use href="#disc"/></svg>gramoffon</a>
+    <p class="tagline" style="margin-bottom:22px">Panel dla DJ-ów</p>
+    <h1>Zaloguj się albo załóż konto</h1>
+    <p class="note" style="text-align:center;margin:0 0 10px">Jedno kliknięcie. Konto zakłada się samo przy pierwszym logowaniu.</p>
+    <button class="sso a" data-sso="Apple">Kontynuuj z Apple</button>
+    <button class="sso g" data-sso="Google">Kontynuuj z Google</button>
+    <div class="or">albo e-mailem</div>
+    <form id="mailLogin" novalidate><div class="f" data-req="mail"><label for="l_mail">E-mail</label><input type="text" id="l_mail" name="mail" inputmode="email" autocomplete="email" placeholder="adres@przyklad.pl"><div class="err">Podaj poprawny adres e-mail.</div></div>
+      <button class="btn" type="submit" style="width:100%">Wyślij link do logowania</button><div id="mailOk" aria-live="polite"></div></form>
+    <p class="note" style="text-align:center;margin-top:18px">Logując się, akceptujesz regulamin i politykę prywatności (do przygotowania).<br>Prototyp: przyciski Apple i Google tylko symulują logowanie. W wersji produkcyjnej muszą mieć oficjalny wygląd wg wytycznych Apple i Google.</p>
+  </div></div>
+</main>
+
+<main id="vA" hidden><div class="cwrap" id="acct"></div></main>
+
+<main id="vD" hidden>
+  <div class="wrap">
+    <div class="djhead">
+      <div><div class="hrow"><h1 id="djHello">Cześć, DJ Arek Kalas</h1><div class="bellw"><button class="bell" id="bell" aria-label="Powiadomienia" aria-expanded="false"><svg><use href="#bellI"/></svg><span class="cnt" id="bellN" hidden>0</span></button><div class="nlist" id="nlist" hidden></div></div></div><p style="margin:8px 0 0;color:var(--mute);max-width:58ch">Po rozmowie wyślij klientowi link SMS-em albo pokaż mu QR. To, co wpisze, pojawi się tutaj jako karta imprezy.</p></div>
+      <div class="linkbox">
+        <div id="qr" aria-label="Kod QR do linku"></div>
+        <div><div class="note">Twój link</div><div class="url">grmfn.pl/dj/arek-kalas</div>
+          <div class="acts"><button class="btn small" id="copy">Kopiuj link</button><button class="btn ghost small" id="manual">Dodaj imprezę sam</button></div>
+          <div class="note" id="copied" aria-live="polite"></div></div>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Panel DJ-a"><a href="#dj" id="tI">Imprezy</a><a href="#dj-kalendarz" id="tC">Kalendarz</a><a href="#dj-profil" id="tP">Profil i bio</a><a href="#dj-klan" id="tK">Mój klan</a></nav>
+    <div id="pI">
+    <div class="djgrid">
+      <div><ul class="list" id="list"></ul><p class="note">Przykładowe imprezy do pokazania prototypu.</p></div>
+      <div id="detail"></div>
+    </div>
+    <section class="panel manual" id="manualBox" hidden></section>
+    </div>
+    <div id="pC" hidden><div class="gsync" id="gsync"></div><div class="calwrap">
+      <div class="cal"><div class="calhead"><button class="ib" id="cPrev" aria-label="Poprzedni miesiąc"><svg><use href="#arL"/></svg></button><h2 id="cTitle"></h2><button class="ib" id="cNext" aria-label="Następny miesiąc"><svg><use href="#arR"/></svg></button></div>
+        <div class="dow"><span>pon</span><span>wt</span><span>śr</span><span>czw</span><span>pt</span><span>sob</span><span>nd</span></div>
+        <div class="days" id="cDays"></div>
+        <div class="legend"><span><i style="background:var(--gold)"></i>Impreza</span><span><i style="background:var(--ok)"></i>Wolny</span><span><i style="background:#f0a030"></i>Wstępnie zajęty</span><span><i style="background:var(--red)"></i>Zajęty</span><span><i style="background:#777"></i>Zajęte w Google</span><span><i style="background:var(--field);border:1px solid var(--line2)"></i>Nie wiadomo</span></div>
+      </div>
+      <div class="daypanel" id="cDay"></div>
+    </div></div>
+    <div id="pK" hidden></div>
+    <div id="pP" hidden><div class="profwrap">
+      <form class="panel" id="profForm" novalidate>
+        <h2 style="margin-bottom:6px">Profil i bio</h2><p class="note" style="margin:0 0 22px">Tak zobaczą cię klienci na twoim linku, a później w wyszukiwarce. Podgląd zmienia się na bieżąco.</p>
+        <div class="f"><span class="lbl">Zdjęcie</span><label class="btn ghost small" for="pPhoto" style="cursor:pointer">Wybierz zdjęcie</label><input type="file" id="pPhoto" accept="image/*" style="position:absolute;opacity:0;width:1px;height:1px"><small>Najlepiej zza konsolety, w pionie albo kwadrat.</small></div>
+        <div class="grid2">
+          <div class="f" data-req="stage"><label class="req" for="pStage">Nazwa sceniczna</label><input type="text" id="pStage" name="stage"><div class="err">Podaj nazwę sceniczną.</div></div>
+          <div class="f" data-req="city"><label class="req" for="pCity">Miasto</label><input type="text" id="pCity" name="city"><div class="err">Podaj miasto.</div></div>
+          <div class="f"><label for="pRange">Dojeżdżam do (km)</label><input type="number" inputmode="numeric" id="pRange" name="range"></div>
+          <div class="f" style="grid-column:1/-1"><label class="check"><input type="checkbox" id="pPub" checked><span>Pokazuj mnie w wyszukiwarce, gdy mam wolny termin</span></label></div><div class="f"><label for="pPrice">Cena od</label><input type="text" id="pPrice" name="price" placeholder="np. 1500 zł, opcjonalnie"></div>
+        </div>
+        <div class="f"><span class="lbl">Rodzaje imprez</span><div class="chips" id="pTypes"></div></div>
+        <div class="f"><label for="pGenres">Gatunki (po przecinku)</label><input type="text" id="pGenres" name="genres"></div>
+        <div class="f" data-req="bio"><label class="req" for="pBio">Bio</label><textarea id="pBio" name="bio" maxlength="700" style="min-height:160px"></textarea><small>Przykładowy tekst. Napisz go po swojemu.</small><small class="counter" id="pCount"></small><div class="err">Napisz kilka zdań o sobie.</div></div>
+        <div class="f"><label for="pGear">Sprzęt, który przywożę</label><input type="text" id="pGear" name="gear"></div>
+        <div class="grid2">
+          <div class="f"><label for="pIg">Instagram</label><input type="text" id="pIg" name="ig" placeholder="@twojanazwa"></div>
+          <div class="f"><label for="pMix">Mixcloud / SoundCloud / YouTube</label><input type="text" id="pMix" name="mix" placeholder="link do miksu"></div>
+        </div>
+        <div class="acct" style="margin-top:6px"><h3>Wyjazdy na imprezy</h3><p class="note" style="margin:0 0 14px;font-size:14px">Widzisz to tylko ty. Na tej podstawie liczymy, o której masz wyjechać.</p>
+          <div class="f"><label for="pHome">Skąd wyjeżdżasz</label><input type="text" id="pHome" name="home" placeholder="np. adres domu albo magazynu"><small>Klient nigdy nie zobaczy tego adresu.</small></div>
+          <div class="grid2"><div class="f"><label for="pSetup">Rozstawienie sprzętu (min)</label><input type="number" inputmode="numeric" id="pSetup" name="setup"></div><div class="f"><label for="pBuf">Zapas na drogę (min)</label><input type="number" inputmode="numeric" id="pBuf" name="buffer"></div></div></div>
+        <div class="acct" style="margin-top:6px"><h3>Weryfikacja konta</h3><p class="note" style="margin:0 0 12px;font-size:14px">Znaczki widzą klienci na twoim profilu. Chronią przed podszywaniem się pod ciebie.</p>
+          <ul class="verl"><li class="on">Numer potwierdzony SMS-em (jeden numer = jedno konto)</li><li class="on">Zweryfikowany przez gramoffon <span class="note">(nadaje zespół gramoffon)</span></li><li class="on">Poręczony przez klan <span class="note">(zaproszenie od zweryfikowanego DJ-a)</span></li><li id="igLi">Potwierdzony Instagram/Facebook</li></ul>
+          <div id="igBox"><p class="note" style="margin:10px 0 8px;font-size:14px">Wklej ten kod do bio na Instagramie albo Facebooku, a potem kliknij „Sprawdź”. Kod możesz potem usunąć.</p><div class="pw"><input type="text" readonly value="GRMVN-4821" aria-label="Kod weryfikacyjny"><button type="button" class="btn ghost small" id="igCheck">Sprawdź</button></div></div>
+          <p class="note" style="margin:10px 0 0">Później: znaczek „Firma” po sprawdzeniu NIP.</p></div>
+        <div class="nav" style="grid-template-columns:minmax(0,1fr)"><button class="btn" type="submit">Zapisz profil</button></div>
+      </form>
+      <div class="pub"><p class="note" style="margin:0 0 8px">Podgląd: tak widzi cię klient</p><div id="pubCard"></div></div>
+    </div></div>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ico=(id)=>`<svg><use href="#${id}"/></svg>`;
+const TYPES=['Wesele','18-stka','Urodziny','Bankiet firmowy','Inne'];
+const GEAR=['Nagłośnienie','Oświetlenie','Mikrofon bezprzewodowy','Laptop + kontroler','Kable i przedłużacze','Wytwornica dymu'];
+const MON=['sty','lut','mar','kwi','maj','cze','lip','sie','wrz','paź','lis','gru'];
+const STEPS=[{t:'Impreza',d:'Data, dostępność i rodzaj'},{t:'Miejsce',d:'Sala i dojazd'},{t:'Muzyka',d:'Styl i ważne utwory'},{t:'Ustalenia',d:'Kwota, uwagi i kontakt'}];
+const mk=o=>Object.assign({id:Math.random().toString(36).slice(2),isNew:false,src:'klient',done:{'Zaliczka wpłacona':true},status:'confirmed',mail:'',hist:[{t:'14.11, 18:02',who:'Klient',txt:'Wysłał ustalenia'},{t:'14.11, 20:15',who:'DJ',txt:'Potwierdził ustalenia'}],changes:[],msgs:[],unDJ:0,unCl:0},o);
+const CLAN={name:'Lubuski Klan DJ-ów',on:true,code:'7Q4X',members:[
+ {id:'m1',serves:['Gorzów Wielkopolski','Skwierzyna','Sulęcin','Międzyrzecz'],stage:'DJ Marek Wolski',city:'Gorzów Wlkp.',types:'Wesela, bankiety',genres:'Dance, pop, hity 90.',phone:'601 222 333',free:['2026-12-05','2026-12-12','2027-01-16'],given:2,got:1,last:'2026-10-10',pin:false,badges:['v','c']},
+ {id:'m2',serves:['Skwierzyna','Międzyrzecz','Gorzów Wielkopolski','Międzychód'],stage:'DJ Natalia B.',city:'Skwierzyna',types:'Wesela, urodziny',genres:'Pop, disco, club',phone:'602 333 444',free:['2026-12-05','2026-12-12'],given:0,got:2,last:null,pin:false,badges:['c','ig']},
+ {id:'m3',serves:['Zielona Góra','Świebodzin','Sulęcin'],stage:'DJ Kuba Mix',city:'Zielona Góra',types:'18-stki, urodziny',genres:'Club, rap, TikTok',phone:'603 444 555',free:['2026-12-05'],given:1,got:0,last:'2026-09-01',pin:false,badges:['c']},
+ {id:'m4',serves:['Międzychód','Sieraków','Międzyrzecz','Trzciel'],stage:'DJ Szymon Bass',city:'Międzychód',types:'Wesela, 18-stki',genres:'Dance, disco polo',phone:'604 555 666',free:['2026-12-12','2026-12-31'],given:0,got:0,last:null,pin:false,badges:['c']},
+ {id:'m5',serves:['Sulęcin','Gorzów Wielkopolski','Świebodzin','Międzyrzecz'],stage:'DJ Ola Vibe',city:'Sulęcin',types:'Urodziny, bankiety',genres:'Lounge, pop, house',phone:'605 666 777',free:['2026-12-05','2027-01-16'],given:1,got:1,last:'2026-11-02',pin:false,badges:['v','c','ig']}]};
+const BADGE={v:'Zweryfikowany przez gramoffon',c:'Poręczony przez innego DJ-a',ig:'Potwierdzony Instagram'};
+const now=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return `${z(d.getDate())}.${z(d.getMonth()+1)}, ${z(d.getHours())}:${z(d.getMinutes())}`};
+const S={sel:null,events:[
+ mk({type:'Urodziny',title:'30-stka Kasi',date:'2026-12-05',from:'19:00',to:'02:00',venue:'Sala Pod Lipami',addr:'ul. Lipowa 12, Międzyrzecz',guests:60,name:'Kasia Nowak',phone:'600 100 200',style:'Lata 90., pop, trochę disco polo na koniec',must:'Ich Troje – „Zawsze z tobą chciałbym być”',no:'Bez techno',first:'',hall:'Prąd przy scenie, brak nagłośnienia',park:'Parking przed salą',doors:'17:00',price:'1800 zł',deposit:'500 zł',gear:['Nagłośnienie','Oświetlenie','Mikrofon bezprzewodowy'],notes:'Tort o 23:00, prośba o zapowiedź',mail:'kasia.nowak@przyklad.pl',msgs:[{from:'klient',text:'Czy możemy przesunąć tort na 22:30?',t:'20.11, 18:40'},{from:'dj',text:'Jasne, zapowiem tort o 22:30.',t:'20.11, 19:05'}]}),
+ mk({type:'Urodziny',title:'Imieniny mamy Kasi',date:'2026-10-17',from:'18:00',to:'00:00',venue:'Restauracja Nad Obrą',addr:'ul. Rzeczna 5, Międzyrzecz',guests:40,name:'Kasia Nowak',phone:'600 100 200',style:'Biesiadnie, przeboje lat 70. i 80.',must:'',no:'',first:'',hall:'Nagłośnienie lokalu',park:'Parking za restauracją',price:'1200 zł',deposit:'200 zł',gear:['Oświetlenie'],notes:'',mail:'kasia.nowak@przyklad.pl',hist:[{t:'02.09, 12:10',who:'Klient',txt:'Wysłał ustalenia'},{t:'02.09, 19:40',who:'DJ',txt:'Potwierdził ustalenia'}]}),
+ mk({type:'Bankiet firmowy',title:'Wigilia firmowa',date:'2026-12-18',from:'17:00',to:'23:00',venue:'Hotel Leśny Zakątek',addr:'ul. Gorzowska 40, Skwierzyna',guests:120,name:'Tomasz Wiśniewski',phone:'512 300 400',style:'Spokojnie przy kolacji, potem hity do tańca',must:'',no:'Bez wulgarnych tekstów',first:'',hall:'Hotel ma własne nagłośnienie konferencyjne',park:'Rozładunek od zaplecza',doors:'15:00',price:'2200 zł',deposit:'faktura po imprezie',gear:['Oświetlenie','Mikrofon bezprzewodowy','Laptop + kontroler'],notes:'Przemowa prezesa o 18:00, potrzebny mikrofon'}),
+ mk({type:'18-stka',title:'18-stka Oskara',date:'2027-01-16',from:'20:00',to:'03:00',venue:'Remiza OSP',addr:'ul. Strażacka 3, Trzciel',guests:80,name:'Anna Kowalczyk (mama)',phone:'698 555 111',style:'Rap, club, hity z TikToka',must:'',no:'',first:'',hall:'Pusta sala, tylko prąd',park:'Duży plac',doors:'18:00',price:'1500 zł',deposit:'300 zł',gear:GEAR.slice(0,5),notes:'',status:'pending_dj',isNew:true,origin:'wyszukiwarka',mail:'anna.k@przyklad.pl',hist:[{t:'22.11, 21:34',who:'Klient',txt:'Wysłał ustalenia'}],msgs:[{from:'klient',text:'Dzień dobry, czy da się dorobić napis LED z imieniem Oskara?',t:'22.11, 21:36'}],unDJ:1})
+]};
+S.prof={stage:'DJ Arek Kalas',city:'Międzyrzecz',range:'100',price:'',types:['Wesele','18-stka','Urodziny','Bankiet firmowy'],genres:'Hity 80./90., pop, dance, club, disco',home:'Głażewo',setup:'90',buffer:'15',bio:'Gram na imprezach od ponad 10 lat: wesela, 18-stki, urodziny i bankiety firmowe.\nCzytam parkiet i dobieram muzykę do ludzi, a nie do swojej playlisty. Przed imprezą ustalamy wszystko w jednym miejscu, więc w dniu imprezy nic cię nie zaskoczy.',gear:'Nagłośnienie, oświetlenie, mikrofony bezprzewodowe, ciężki dym',ig:'',mix:'',photo:null};
+S.avail={'2026-12-12':'tentative','2026-12-19':'free','2026-12-31':'free'};S.pub=true;S.prof.serves=['Międzyrzecz','Skwierzyna','Trzciel','Świebodzin','Międzychód','Sieraków','Gorzów Wielkopolski','Sulęcin'];S.refs=[{id:'r0',m:'m3',date:'2026-11-29',via:'Zadzwoń',client:'klient (telefon)',status:'none',t:'22.11, 18:10'}];S.firstSource={};S.prof.badges={v:true,c:true,ig:false};S.notifs=[];S.client=null;S.reviews=[];S.editing=null;
+S.notifs.push({t:'22.11, 21:36',txt:'Anna Kowalczyk napisała: „Dzień dobry, czy da się dorobić napis LED…”',sub:'18-stka Oskara',id:null,read:false},{t:'22.11, 21:34',txt:'Nowy formularz do zatwierdzenia',sub:'18-stka Oskara · 16 sty',id:null,read:false});S.g={on:false,show:true,push:true,mail:'arek.kalas@gmail.com'};const GCAL={'2026-12-12':1,'2026-12-24':1,'2026-12-25':1,'2026-12-27':1,'2027-01-09':1,'2027-01-23':1};S.cal=(()=>{const t=new Date();return{y:t.getFullYear(),m:t.getMonth()}})();S.calSel=null;
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const fmtDay=d=>{const x=new Date(d+'T12:00');return{d:x.getDate(),m:MON[x.getMonth()],w:x.toLocaleDateString('pl-PL',{weekday:'long'})}};
+const daysTo=d=>{const t=new Date();t.setHours(0,0,0,0);return Math.round((new Date(d+'T00:00')-t)/864e5)};
+const cdTxt=n=>n<0?'Po imprezie':n===0?'Dziś':n===1?'Jutro':`Za ${n} dni`;
+
+const fld=(m,k,l,o={})=>`<div class="f${o.full?' full':''}"${o.req?` data-req="${k}"`:''}><label for="${m}${k}"${o.req?' class="req"':''}>${l}</label>${o.area?`<textarea id="${m}${k}" name="${k}" placeholder="${o.ph||''}"></textarea>`:`<input type="${o.t||'text'}" id="${m}${k}" name="${k}" placeholder="${o.ph||''}"${o.ac?` autocomplete="${o.ac}"`:''}${o.t==='number'?' inputmode="numeric" min="1"':''}>`}${o.hint?`<small>${o.hint}</small>`:''}${o.req?`<div class="err">${o.err}</div>`:''}</div>`;
+
+function formHTML(m,o={}){
+ const dj=m==='dj';
+ return `${o.member&&!o.search?`<div style="text-align:center"><span class="refb">Polecony przez ${esc(S.prof.stage)}</span></div>`:''}<h1${o.member?' style="margin-bottom:6px"':''}>${dj?'Dodaj imprezę':'Szczegóły imprezy'}</h1>${o.member?`<p class="note" style="text-align:center;margin:0 0 22px;font-size:15px">dla <b style="color:var(--ink)">${esc(o.member.stage)}</b> · ${esc(o.member.city)}</p>`:''}
+ <ol class="hsteps" id="${m}hs"></ol>
+ <form novalidate>
+ <section data-step="0"><div class="stephead"><h2>Impreza</h2><p>${o.member?'Termin jest już wpisany. Uzupełnij resztę.':'Zacznij od daty, sprawdzimy, czy DJ ma wolny termin.'}</p></div>
+  <div class="grid3">${fld(m,'date','Data',{t:'date',req:1,err:'Podaj datę.'})}${fld(m,'from','Start',{t:'time',req:1,err:'Podaj godzinę.'})}${fld(m,'to','Koniec',{t:'time'})}</div>
+  ${m==='klient'?`<div id="${m}av" aria-live="polite"></div>${o.member?'':'<p class="note" style="margin:-8px 0 18px">Prototyp: sprawdź 5 gru (zajęty, są polecani), 12 gru (wstępnie zajęty), 18 gru (zajęty, brak wolnych poleconych).</p>'}`:''}
+  <div class="f" data-req="type"><span class="lbl req">Rodzaj imprezy</span><div class="chips" role="radiogroup">${TYPES.map(t=>`<label><input type="radio" name="type" value="${t}"><span>${t}</span></label>`).join('')}</div><div class="err">Wybierz rodzaj imprezy.</div></div>
+  ${fld(m,'title','Nazwa imprezy',{ph:'np. 18-stka Oli',hint:'Opcjonalnie. Tak zobaczy ją DJ na liście.'})}
+  ${fld(m,'guests','Liczba gości',{t:'number',ph:'np. 80'})}
+ </section>
+ <section data-step="1" hidden><div class="stephead"><h2>Miejsce</h2><p>Dzięki temu DJ trafi na miejsce i przywiezie właściwy sprzęt.</p></div>
+  <div class="grid2">${fld(m,'venue','Nazwa sali / lokalu',{ph:'np. Sala Pod Lipami'})}${fld(m,'addr','Adres',{req:1,ac:'street-address',ph:'ulica, numer, miejscowość',err:'Podaj adres, żeby DJ trafił na miejsce.'})}
+  ${fld(m,'hall','Co jest na sali?',{ph:'np. nagłośnienie jest, prąd przy scenie'})}${fld(m,'park','Dojazd i rozładunek',{ph:'np. wjazd od zaplecza'})}
+  ${fld(m,'doors','Wejście na salę od',{t:'time',hint:'Od której DJ może wnieść sprzęt i się rozstawić.'})}</div>
+ </section>
+ <section data-step="2" hidden><div class="stephead"><h2>Muzyka</h2><p>Możesz pominąć i ustalić to później przez telefon.</p></div>
+  ${fld(m,'style','Jaka muzyka?',{ph:'np. lata 80. i 90., pop, disco'})}
+  ${fld(m,'must','Utwory obowiązkowe',{area:1,ph:'wykonawca – tytuł, jeden pod drugim'})}
+  <div class="grid2">${fld(m,'no','Czego nie grać',{ph:'np. bez disco polo'})}${fld(m,'first','Pierwszy taniec / wejście',{ph:'jeśli jest'})}</div>
+ </section>
+ <section data-step="3" hidden><div class="stephead"><h2>Ustalenia i kontakt</h2><p>To, co ustaliliście przez telefon, zapisane w jednym miejscu.</p></div>
+  <div class="grid2">${fld(m,'price','Kwota',{ph:'np. 2000 zł'})}${fld(m,'deposit','Zaliczka',{ph:'np. 500 zł'})}</div>
+  ${dj?`<div class="f"><span class="lbl">Sprzęt, który zabieram</span><div class="chips">${GEAR.map(g=>`<label><input type="checkbox" name="gear" value="${g}"><span>${g}</span></label>`).join('')}</div></div>`:''}
+  ${fld(m,'notes','Uwagi',{area:1,ph:'tort, przemowy, niespodzianki, godziny przerw'})}
+  <div class="grid2">${fld(m,'name',dj?'Imię i nazwisko klienta':'Imię i nazwisko',{req:1,ac:'name',ph:'np. Ola Nowak',err:'Podaj imię i nazwisko.'})}${fld(m,'phone','Numer telefonu',{t:'tel',req:1,ac:'tel',ph:'600 100 200',err:'Podaj numer telefonu (9 cyfr).'})}</div>
+  ${fld(m,'mail',dj?'E-mail klienta':'E-mail',{t:'email',req:1,ac:'email',ph:'adres@przyklad.pl',hint:dj?'Opcjonalnie. Klient dostanie kopię ustaleń do akceptacji.':'Wyślemy ci kopię wszystkiego, co tu wpiszesz.',err:'Podaj poprawny adres e-mail.'})}
+  ${dj?'':`<div class="f" data-req="rodo"><label class="check"><input type="checkbox" name="rodo"><span>Zgadzam się na przekazanie moich danych DJ-owi w celu organizacji imprezy. <span class="note">Treść klauzuli RODO do przygotowania z prawnikiem.</span></span></label><div class="err">Zaznacz zgodę, żeby wysłać.</div></div>`}
+ </section>
+ <div class="nav"><button type="button" class="btn ghost" data-back>${ico('arL')}<span>${dj?'Anuluj':'Wstecz'}</span></button><button type="submit" class="btn" data-next><span>Dalej</span>${ico('arR')}</button></div>
+ </form>
+ ${dj?'':`<div class="safe"><b>${ico('lock')}Dane trafiają tylko do DJ-a</b><div class="note">Nikt inny ich nie zobaczy.</div></div>`}`;
+}
+
+function stepsHTML(cur,done){return STEPS.map((s,i)=>{const c=done||i<cur?'done':i===cur?'cur':'';return `<li class="${c}"><div class="dot">${c==='done'?ico('ok').replace('<svg>','<svg width="18" height="18">'):i+1}</div><span>${s.t}</span></li>`}).join('')}
+function vstepsHTML(cur,done){return STEPS.map((s,i)=>{const c=done||i<cur?'done':i===cur?'cur':'';return `<li class="${c}"><div class="dot">${c==='done'?ico('ok').replace('<svg>','<svg width="18" height="18">'):i+1}</div><div><small>Krok ${i+1}</small><b>${s.t}</b><span>${s.d}</span></div></li>`}).join('')}
+
+
+function queue(d){const fm=freeMembers(d).slice().sort((a,b)=>(b.pin-a.pin)||(a.given-b.given)||((a.last||'')<(b.last||'')?-1:(a.last||'')>(b.last||'')?1:0));return{top:fm.slice(0,3),rest:fm.slice(3)}}
+function checkAv(host,f,m,o){const box=host.querySelector('#'+m+'av');if(!box)return;const d=f.querySelector('[name=date]').value;
+ if(!d){box.innerHTML='';return}
+ const dd=fmtDay(d),nm=S.prof.stage;
+ if(o.member){box.innerHTML=`<div class="avbox ok"><b>${esc(o.member.stage)} ma ${dd.d} ${dd.m} wolny termin.</b><p>DJ potwierdzi go przed rezerwacją.</p></div>`;return}
+ const st=artistState(d),fm=CLAN.on?freeMembers(d):[];
+ const leave=`<div class="lc"><input type="text" aria-label="Telefon lub e-mail" placeholder="telefon lub e-mail" data-lc><button type="button" class="btn small" data-lcb>Zostaw kontakt</button></div>`;
+ if(st==='busy'){box.innerHTML=fm.length?`<div class="avbox no"><b>Niestety ${esc(nm)} gra tego dnia gdzieś indziej,</b><p>ale poleca DJ-ów z wolnym terminem ${dd.d} ${dd.m}.</p><div class="acts"><button type="button" class="btn small" data-clan>Zobacz polecanych DJ-ów</button></div></div>`
+  :`<div class="avbox no"><b>${esc(nm)} gra tego dnia gdzie indziej.</b><p>Zostaw kontakt, a damy znać, jeśli termin się zwolni.</p>${leave}</div>`}
+ else if(st==='tentative'){box.innerHTML=`<div class="avbox wait"><b>Termin wstępnie zarezerwowany.</b><p>Zostaw zapytanie, wypełniając formularz dalej. ${esc(nm)} da znać, jeśli termin się zwolni.</p>${fm.length?'<button type="button" class="linkb" data-clan>albo zobacz polecanych DJ-ów z wolnym terminem</button>':''}</div>`}
+ else if(st==='free'){box.innerHTML=`<div class="avbox ok"><b>Termin wolny.</b><p>${esc(nm)} potwierdzi rezerwację po wysłaniu formularza.</p></div>`}
+ else box.innerHTML=`<div class="avbox"><b>Wpisz szczegóły, a DJ potwierdzi termin.</b><p>${esc(nm)} nie oznaczył jeszcze tego dnia w kalendarzu.</p></div>`;
+ const cb=box.querySelector('[data-clan]');if(cb)cb.onclick=()=>clanView(host,d);
+ const lb=box.querySelector('[data-lcb]');if(lb)lb.onclick=()=>{const i=box.querySelector('[data-lc]');if(!i.value.trim()){i.focus();return}notify('Zapytanie o zajęty termin',`${dd.d} ${dd.m} · kontakt: ${i.value.trim()}`,null,false);box.innerHTML=`<div class="avbox ok"><b>Dzięki!</b><p>${esc(nm)} da znać, jeśli ${dd.d} ${dd.m} się zwolni.</p></div>`};
+}
+function addRef(m,d,via,client,status){const r={id:'r'+Math.random().toString(36).slice(2,7),m:m.id,date:d,via,client,status:status||'none',t:now()};S.refs.unshift(r);return r}
+function clanView(host,d){const dd=fmtDay(d),q=queue(d);
+ const card=x=>`<div class="mcard rec" data-card="${x.id}"><svg><use href="#disc"/></svg><div><b>${esc(x.stage)}</b><span>${esc(x.city)} · ${esc(x.types)}</span><span>${esc(x.genres)}</span>${x.badges.length?`<span class="bdg">${x.badges.map(b=>`<i>${BADGE[b]}</i>`).join('')}</span>`:''}</div>
+  <div class="mact"><button class="btn small" data-pick="${x.id}">Wypełnij formularz</button><a class="btn ghost small" href="tel:${x.phone.replace(/\s/g,'')}" data-call="${x.id}">Zadzwoń <span class="nowrap">${esc(x.phone)}</span></a><button class="btn ghost small" data-cb="${x.id}">Poproś o telefon</button></div>
+  <form class="cbf" data-cbf="${x.id}" hidden novalidate><input type="text" placeholder="Imię" aria-label="Imię" required><input type="tel" placeholder="Telefon" aria-label="Telefon" required><button class="btn small" type="submit">Wyślij</button></form></div>`;
+ host.innerHTML=`<button type="button" class="linkb" data-backf style="text-decoration:none">← Wróć</button>
+ <h1 style="margin:6px 0 8px">Wolni DJ-e na ${dd.d} ${dd.m}</h1><p class="note" style="text-align:center;margin:0 0 24px;font-size:15px">Niestety ${esc(S.prof.stage)} gra tego dnia gdzieś indziej, ale poleca tych DJ-ów z wolnym terminem.</p>
+ <div class="mlist">${q.top.map(card).join('')}</div>
+ ${q.rest.length?`<h3 style="margin:0">Inni wolni DJ-e</h3><div class="mlist">${q.rest.map(card).join('')}</div>`:''}
+ <p class="note">Wybrany DJ potwierdzi termin przed rezerwacją.</p>`;
+ host.scrollIntoView({behavior:'smooth',block:'start'});
+ host.querySelector('[data-backf]').onclick=()=>wizard(host,'klient',{date:d});
+ const M=id=>CLAN.members.find(x=>x.id===id);
+ host.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{wizard(host,'klient',{member:M(b.dataset.pick),date:d});host.scrollIntoView({behavior:'smooth',block:'start'})});
+ host.querySelectorAll('[data-call]').forEach(a=>a.addEventListener('click',()=>{const m=M(a.dataset.call);addRef(m,d,'Zadzwoń','klient (telefon)');showPush(`Dzwoni klient polecony przez ${S.prof.stage}`,`termin ${dd.d} ${dd.m} · podgląd powiadomienia u ${m.stage}`,null);toast(`Za 2 h ${m.stage} dostanie pytanie: „Przyjąłeś to zlecenie?”`)}));
+ host.querySelectorAll('[data-cb]').forEach(b=>b.onclick=()=>{const f=host.querySelector(`[data-cbf="${b.dataset.cb}"]`);f.hidden=!f.hidden;if(!f.hidden)f.querySelector('input').focus()});
+ host.querySelectorAll('[data-cbf]').forEach(f=>f.addEventListener('submit',ev=>{ev.preventDefault();const [n,t]=f.querySelectorAll('input');if(!n.value.trim()){n.focus();return}if(t.value.replace(/\D/g,'').length<9){t.focus();return}const m=M(f.dataset.cbf);addRef(m,d,'Prośba o telefon',n.value.trim()+' · '+t.value.trim());f.outerHTML=`<div class="avbox ok" style="margin:10px 0 0;grid-column:1/-1"><b>Wysłane.</b><p>${esc(m.stage)} oddzwoni do ciebie.</p></div>`}));
+}
+function wizard(host,m,o={}){
+ host.innerHTML=formHTML(m,o);
+ const f=host.querySelector('form'),secs=[...f.querySelectorAll('[data-step]')],back=f.querySelector('[data-back]'),next=f.querySelector('[data-next]');
+ let cur=0;
+ const who=o.member?o.member.stage:S.prof.stage;
+ if(m==='klient'){$('#sideName').textContent=who;$('#sideTypes').textContent=o.member?o.member.types.toLowerCase()+' · '+o.member.city:S.prof.types.map(t=>t.toLowerCase()).join(', ');const di=f.querySelector('[name=date]');if(o.date)di.value=o.date;di.addEventListener('change',()=>checkAv(host,f,m,o));checkAv(host,f,m,o)}
+ const show=()=>{
+  secs.forEach((s,i)=>{s.hidden=i!==cur;if(i===cur){s.classList.remove('step-in');void s.offsetWidth;s.classList.add('step-in')}});
+  host.querySelector('.hsteps').innerHTML=stepsHTML(cur);
+  if(m==='klient')$('#vsteps').innerHTML=vstepsHTML(cur);
+  back.querySelector('span').textContent=cur===0?(m==='dj'?'Anuluj':'Wstecz'):'Wstecz';
+  back.style.visibility=(cur===0&&m==='klient')?'hidden':'visible';
+  next.querySelector('span').textContent=cur===STEPS.length-1?(m==='dj'?'Zapisz imprezę':'Wyślij do DJ-a'):'Dalej';
+ };
+ const val=()=>{
+  const fd=new FormData(f),v=k=>(fd.get(k)||'').toString().trim();
+  const bad={type:!v('type'),date:!v('date'),from:!v('from'),addr:!v('addr'),name:!v('name'),phone:v('phone').replace(/\D/g,'').length<9,mail:v('mail')?!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('mail')):m==='klient',rodo:m==='klient'&&!fd.get('rodo')};
+  let first=null;
+  secs[cur].querySelectorAll('[data-req]').forEach(b=>{const x=bad[b.dataset.req];b.classList.toggle('bad',!!x);if(x&&!first)first=b});
+  if(first){first.querySelector('input').focus();return null}
+  if(cur===0&&m==='klient'&&!o.member&&artistState(v('date'))==='busy'){const b=$('#klientav');b.scrollIntoView({behavior:'smooth',block:'center'});b.querySelector('.avbox').animate([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'none'}],{duration:250});return null}
+  return{fd,v};
+ };
+ back.onclick=()=>{if(cur===0){if(m==='dj')$('#manualBox').hidden=true;return}cur--;show();host.scrollIntoView({behavior:'smooth',block:'start'})};
+ f.addEventListener('submit',ev=>{
+  ev.preventDefault();
+  const r=val();if(!r)return;
+  if(cur<STEPS.length-1){cur++;show();host.scrollIntoView({behavior:'smooth',block:'start'});return}
+  const {fd,v}=r;
+  const sk=(v('mail')||v('phone').replace(/\D/g,'')).toLowerCase();if(!S.firstSource[sk])S.firstSource[sk]=o.search?'wyszukiwarka':o.member?`polecenie od ${S.prof.stage}`:(m==='dj'?'wpisany przez DJ-a':'link DJ-a');
+  const e=mk({origin:S.firstSource[sk],type:v('type'),title:v('title')||`${v('type')} – ${v('name').split(' ')[0]}`,date:v('date'),from:v('from'),to:v('to'),venue:v('venue'),addr:v('addr'),guests:v('guests'),name:v('name'),phone:v('phone'),style:v('style'),must:v('must'),no:v('no'),first:v('first'),hall:v('hall'),park:v('park'),doors:v('doors'),price:v('price'),deposit:v('deposit'),gear:m==='dj'?fd.getAll('gear'):['Nagłośnienie','Oświetlenie'],notes:v('notes'),isNew:m==='klient'&&!o.member,src:m,done:{},mail:v('mail'),artist:o.member?o.member.stage:undefined,refBy:o.member&&!o.search?S.prof.stage:undefined,status:m==='klient'?'pending_dj':(v('mail')?'pending_client':'confirmed'),hist:[{t:now(),who:m==='klient'?'Klient':'DJ',txt:m==='klient'?'Wysłał ustalenia':'Wpisał ustalenia'+(v('mail')?' i wysłał klientowi do akceptacji':'')}]});
+  S.events.push(e);badge();
+  if(o.member&&o.search){}
+  else if(o.member){addRef(o.member,e.date,'Formularz',e.name);notify(`Przekazałeś klienta: ${e.name} wybrał(a) ${o.member.stage}`,`${e.title} · ${fmtDay(e.date).d} ${fmtDay(e.date).m} · czeka na potwierdzenie`,null,false)}
+  else if(m==='klient')notify(`Nowy formularz do zatwierdzenia od ${e.name}`,`${e.title} · ${fmtDay(e.date).d} ${fmtDay(e.date).m}`,e.id,true);
+  if(m==='klient'){
+   const d=fmtDay(e.date);
+   $('#vsteps').innerHTML=vstepsHTML(0,true);
+   host.innerHTML=`<div class="done-box" tabindex="-1"><div class="tick">${ico('ok')}</div><h1>Wysłane do: ${esc(who)}</h1>${o.member&&!o.search?`<p style="margin:8px 0 0"><span class="refb">Polecony przez ${esc(S.prof.stage)}</span></p>`:''}<p style="color:var(--mute);max-width:48ch;margin:10px auto 0">Kopia ustaleń poszła na <b style="color:var(--ink)">${esc(e.mail)}</b>. Gdy DJ je potwierdzi, dostaniesz drugiego maila.</p>
+   <div class="sum"><dl><dt>Impreza</dt><dd>${esc(e.title)}</dd><dt>Kiedy</dt><dd>${d.d} ${d.m}, ${esc(e.from)}</dd><dt>Gdzie</dt><dd>${esc(e.addr)}</dd><dt>Status</dt><dd><span class="st w">czeka na potwierdzenie DJ-a</span></dd></dl></div>
+   <form class="acct" id="newAcct" novalidate><h3>Załóż konto jednym hasłem</h3><p class="note" style="margin:0 0 14px;font-size:14px">Będziesz mieć ustalenia zawsze pod ręką, zobaczysz zmiany i po imprezie wystawisz DJ-owi ocenę.</p>
+    <div class="f"><span class="lbl">E-mail</span><div>${esc(e.mail)}</div></div>
+    <div class="f" data-req="pw"><label class="req" for="newPw">Hasło</label><div class="pw"><input type="password" id="newPw" autocomplete="new-password" placeholder="min. 8 znaków"><button type="button" class="btn ghost small" id="pwT">Pokaż</button></div><div class="err">Hasło musi mieć co najmniej 8 znaków.</div></div>
+    <button class="btn" type="submit" style="width:100%">Załóż konto</button><p class="note" style="margin:10px 0 0">Nie chcesz konta? Nic się nie stanie, ustalenia i tak masz w mailu.</p></form>
+   <details class="mx"><summary>Zobacz maila, którego dostałeś</summary>${mailHTML(e,'sent')}</details>
+   <div class="nav" style="border:0;padding-top:0;margin-top:14px"><button class="btn ghost" id="again">Wypełnij jeszcze raz</button>${o.member?'':`<a class="btn" href="#dj" id="see"><span>Zobacz, co dostał DJ</span>${ico('arR')}</a>`}</div>
+   <p class="note">Prototyp: dane zostają tylko w tej karcie przeglądarki, maile nie są wysyłane.</p></div>`;
+   host.querySelector('.done-box').focus();
+   if($('#see'))$('#see').onclick=()=>{S.sel=e.id};
+   $('#pwT').onclick=()=>{const i=$('#newPw');i.type=i.type==='password'?'text':'password';$('#pwT').textContent=i.type==='password'?'Pokaż':'Ukryj'};
+   $('#newAcct').addEventListener('submit',ev=>{ev.preventDefault();const b=$('#newAcct [data-req]'),bad=$('#newPw').value.length<8;b.classList.toggle('bad',bad);if(bad){$('#newPw').focus();return}S.client={mail:e.mail};toast('Konto założone');location.hash='#konto'});
+   $('#again').onclick=()=>wizard(host,'klient');
+  }else{S.sel=e.id;$('#manualBox').hidden=true;renderDJ();$('#detail').scrollIntoView({behavior:'smooth'})}
+ });
+ show();
+}
+
+const own=()=>S.events.filter(e=>!e.artist);
+function artistState(d){if(!d)return null;if(own().some(e=>e.date===d&&e.status!=='cancelled'))return 'busy';if(S.g.on&&GCAL[d])return 'busy';return S.avail[d]||'unk'}
+const freeMembers=d=>CLAN.members.filter(x=>x.free.includes(d));
+function badge(){const n=own().filter(e=>e.isNew).length;$('#nb').hidden=!n;$('#nb').textContent=n}
+
+
+const STL={pending_dj:['w','czeka na potwierdzenie DJ-a'],pending_client:['p','czeka na akceptację klienta'],confirmed:['c','potwierdzone']};
+const stChip=e=>`<span class="st ${STL[e.status][0]}">${STL[e.status][1]}</span>`;
+const histHTML=e=>`<ul class="hist">${e.hist.map(h=>`<li><time>${esc(h.t)}</time><span><b>${h.who}:</b> ${esc(h.txt)}</span></li>`).join('')}</ul>`;
+function mailHTML(e,kind){const d=fmtDay(e.date);
+ const ST=e.artist||S.prof.stage;const subj=kind==='sent'?`Twoje ustalenia z ${ST}: ${e.title}, ${d.d} ${d.m}`:kind==='changes'?`${ST} zmienił ustalenia: ${e.title}`:`${ST} potwierdził imprezę: ${e.title}`;
+ return `<div class="mail"><div class="mh"><div>Od: <b>gramoffon</b> &lt;powiadomienia@grmfn.pl&gt;</div><div>Do: ${esc(e.mail)}</div><div>Temat: <b>${esc(subj)}</b></div></div>
+ <div class="mb"><h4>${kind==='sent'?'Ustalenia wysłane do DJ-a':kind==='changes'?'DJ proponuje zmiany':'Impreza potwierdzona'}</h4>
+ <p style="margin:0 0 12px">${kind==='sent'?'Oto kopia wszystkiego, co wpisałeś. Status: czeka na potwierdzenie DJ-a.':kind==='changes'?'Sprawdź zmiany i zaakceptuj je na swoim koncie.':'DJ potwierdził wszystkie ustalenia poniżej.'}</p>
+ <dl><dt>Impreza</dt><dd>${esc(e.title)}</dd><dt>Kiedy</dt><dd>${d.d} ${d.m}, ${esc(e.from)}${e.to?'–'+esc(e.to):''}</dd><dt>Gdzie</dt><dd>${esc(e.venue?e.venue+', ':'')}${esc(e.addr)}</dd>${e.style?`<dt>Muzyka</dt><dd>${esc(e.style)}</dd>`:''}${e.must?`<dt>Obowiązkowo</dt><dd>${esc(e.must)}</dd>`:''}${e.no?`<dt>Nie grać</dt><dd>${esc(e.no)}</dd>`:''}${e.price?`<dt>Kwota</dt><dd>${esc(e.price)}</dd>`:''}${e.deposit?`<dt>Zaliczka</dt><dd>${esc(e.deposit)}</dd>`:''}${e.notes?`<dt>Uwagi</dt><dd>${esc(e.notes)}</dd>`:''}</dl>
+ <span class="mbtn">${S.client?'Otwórz w gramoffon':'Załóż konto jednym hasłem'}</span></div></div>`}
+function statusDJ(e){
+ if(S.editing===e.id)return `<form class="sec stat" id="editF" novalidate><b>Zmień ustalenia</b><p>Klient dostanie maila ze zmianami i musi je zaakceptować.</p>
+  <div class="editf"><div class="f"><label for="eFrom">Start</label><input type="time" id="eFrom" value="${esc(e.from)}"></div><div class="f"><label for="eTo">Koniec</label><input type="time" id="eTo" value="${esc(e.to)}"></div>
+  <div class="f"><label for="ePrice">Kwota</label><input type="text" id="ePrice" value="${esc(e.price)}"></div><div class="f"><label for="eDep">Zaliczka</label><input type="text" id="eDep" value="${esc(e.deposit)}"></div></div>
+  <div class="acts"><button class="btn small" type="submit">${e.mail?'Wyślij zmiany klientowi':'Zapisz zmiany'}</button><button class="btn ghost small" type="button" data-act="cancel">Anuluj</button></div></form>`;
+ if(e.status==='pending_dj')return `<div class="sec stat"><b>Klient wysłał ustalenia</b><p>Sprawdź wszystko poniżej i potwierdź. Klient dostanie maila z potwierdzeniem.</p><div class="acts"><button class="btn small" data-act="confirm">Potwierdzam ustalenia</button><button class="btn ghost small" data-act="edit">Zmień ustalenia</button></div></div>`;
+ if(e.status==='pending_client')return `<div class="sec stat pc"><b>Czeka na akceptację klienta</b><p>Wysłaliśmy klientowi maila ze zmianami.</p>${e.changes.length?`<ul class="chg">${e.changes.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:''}</div>`;
+ const last=[...e.hist].reverse().find(h=>/Potwierdził|Zaakceptował/.test(h.txt));
+ return `<div class="sec stat okb"><b style="color:var(--ok)">Ustalenia potwierdzone</b><p>${last?esc(last.t)+'. ':''}Obie strony mają tę samą wersję.</p><div class="acts"><button class="btn ghost small" data-act="edit">Zmień ustalenia</button></div></div>`;
+}
+function bindDJStatus(e){
+ const q=a=>$('#detail').querySelector(`[data-act=${a}]`);
+ if(q('confirm'))q('confirm').onclick=()=>{e.status='confirmed';e.hist.push({t:now(),who:'DJ',txt:'Potwierdził ustalenia'});toast(e.mail?'Klient dostał maila z potwierdzeniem (symulacja)':'Potwierdzono');renderDJ()};
+ if(q('edit'))q('edit').onclick=()=>{S.editing=e.id;renderDJ()};
+ if(q('cancel'))q('cancel').onclick=()=>{S.editing=null;renderDJ()};
+ const f=$('#editF');if(f)f.addEventListener('submit',ev=>{ev.preventDefault();
+  const nv={from:$('#eFrom').value,to:$('#eTo').value,price:$('#ePrice').value.trim(),deposit:$('#eDep').value.trim()},L={from:'start',to:'koniec',price:'kwota',deposit:'zaliczka'};
+  const ch=Object.keys(nv).filter(k=>(nv[k]||'')!==(e[k]||'')).map(k=>`${L[k][0].toUpperCase()+L[k].slice(1)}: ${e[k]||'brak'} → ${nv[k]||'brak'}`);
+  S.editing=null;if(!ch.length){toast('Nic nie zmieniono');renderDJ();return}
+  Object.assign(e,nv);e.changes=ch;ch.forEach(c=>e.hist.push({t:now(),who:'DJ',txt:'Zmienił: '+c}));
+  e.status=e.mail?'pending_client':'confirmed';toast(e.mail?'Klient dostał maila ze zmianami (symulacja)':'Zapisano zmiany');renderDJ()});
+}
+function renderAcct(){
+ const box=$('#acct');
+ if(!S.client){box.innerHTML=`<div class="lcard" style="margin:20px auto"><h1>Konto klienta</h1><p class="note" style="text-align:center;margin:0 0 18px">Konto zakładasz jednym hasłem po wysłaniu formularza u swojego DJ-a.</p>
+  <form id="cLogin" novalidate><div class="f" data-req="mail"><label for="cl_mail">E-mail</label><input type="email" id="cl_mail" autocomplete="email" placeholder="adres@przyklad.pl"><div class="err">Podaj e-mail.</div></div>
+  <div class="f" data-req="pw"><label for="cl_pw">Hasło</label><input type="password" id="cl_pw" autocomplete="current-password"><div class="err">Podaj hasło.</div></div>
+  <button class="btn" type="submit" style="width:100%">Zaloguj się</button></form>
+  <div class="or">albo</div><button class="btn ghost" id="demoC" style="width:100%">Zobacz przykładowe konto (Kasia)</button></div>`;
+  $('#demoC').onclick=()=>{S.client={mail:'kasia.nowak@przyklad.pl'};renderAcct()};
+  $('#cLogin').addEventListener('submit',ev=>{ev.preventDefault();const m=$('#cl_mail').value.trim(),pw=$('#cl_pw').value;$('#cLogin [data-req=mail]').classList.toggle('bad',!m);$('#cLogin [data-req=pw]').classList.toggle('bad',!pw);if(m&&pw){S.client={mail:m};renderAcct()}});
+  return}
+ const mine=S.events.filter(e=>e.mail&&e.mail.toLowerCase()===S.client.mail.toLowerCase()).sort((a,b)=>b.date.localeCompare(a.date));
+ box.innerHTML=`<div class="djhead" style="align-items:center"><div><h1>Twoje imprezy</h1><p class="note" style="margin:6px 0 0">${esc(S.client.mail)}</p></div><button class="btn ghost small" id="cOut">Wyloguj</button></div>
+ ${mine.length?mine.map(e=>{const d=fmtDay(e.date),past=daysTo(e.date)<0,row=(k,v)=>v?`<dt>${k}</dt><dd>${esc(v)}</dd>`:'';
+  return `<article class="card cev"><header><div><div class="kind">${esc(e.type)} · DJ: ${esc(e.artist||S.prof.stage)}${e.refBy?` · polecony przez ${esc(e.refBy)}`:''}</div><h2 style="margin:6px 0 4px">${esc(e.title)}</h2><div class="when" style="margin:0"><span>${d.d} ${d.m}, ${esc(e.from)}${e.to?'–'+esc(e.to):''}</span>${past?'<span class="note">Po imprezie</span>':`<span class="cd">${cdTxt(daysTo(e.date))}</span>`}</div></div>${stChip(e)}</header>
+  ${e.onWay&&!e.arrived?`<div class="sec stat okb"><div class="onway"><i></i>${esc(e.artist||S.prof.stage)} jest w drodze</div><p>Przewidywany przyjazd na salę ok. ${trip(e).arr}.</p></div>`:''}
+  ${e.status==='pending_client'?`<div class="sec stat pc"><b>DJ proponuje zmiany</b><ul class="chg">${e.changes.map(c=>`<li>${esc(c)}</li>`).join('')}</ul><div class="acts"><button class="btn small" data-acc="${e.id}">Akceptuję zmiany</button><a class="btn ghost small" href="tel:600100200">Zadzwonię do DJ-a</a></div></div>`:''}
+  ${past&&e.status==='confirmed'?(e.review?`<div class="sec"><h3>Twoja ocena</h3><div class="rv"><span class="g">${'★'.repeat(e.review.stars)}${'☆'.repeat(5-e.review.stars)}</span><p>${esc(e.review.text)}</p></div></div>`:
+   `<form class="sec stat" data-rev="${e.id}" novalidate><b>Jak zagrał ${esc(e.artist||S.prof.stage)}?</b><p>Opinię zobaczą inni klienci. Wystawiasz ją, bo impreza była potwierdzona w gramoffon.</p>
+   <div class="stars" role="radiogroup" aria-label="Ocena">${[1,2,3,4,5].map(n=>`<button type="button" data-s="${n}" aria-label="${n} na 5">★</button>`).join('')}</div>
+   <div class="f" data-req="txt"><label for="rt${e.id}">Komentarz</label><textarea id="rt${e.id}" maxlength="500" placeholder="Co było super, co można poprawić?"></textarea><div class="err">Wybierz liczbę gwiazdek.</div></div>
+   <button class="btn small" type="submit">Wystaw ocenę</button></form>`):''}
+  <div class="sec" data-chat="${e.id}"><h3>Wiadomości z DJ-em${e.unCl?`<span class="unr">${e.unCl} nowe</span>`:''}</h3>${chatHTML(e,'klient')}</div>
+  <details class="sec mx"><summary>Ustalenia i historia</summary><dl>${row('Gdzie',(e.venue?e.venue+', ':'')+e.addr)}${row('Muzyka',e.style)}${row('Obowiązkowo',e.must)}${row('Nie grać',e.no)}${row('Kwota',e.price)}${row('Zaliczka',e.deposit)}${row('Uwagi',e.notes)}</dl><h3 style="margin:16px 0 8px;color:var(--mute);font-size:14px;font-weight:500">Historia ustaleń</h3>${histHTML(e)}</details>
+  </article>`}).join(''):'<div class="panel empty">Nie masz jeszcze imprez na tym e-mailu. Pojawią się, gdy wypełnisz formularz u DJ-a.</div>'}`;
+ $('#cOut').onclick=()=>{S.client=null;renderAcct()};
+ box.querySelectorAll('[data-chat]').forEach(c=>{const e=S.events.find(x=>x.id===c.dataset.chat);bindChat(c,e,'klient');e.unCl=0});
+ box.querySelectorAll('[data-acc]').forEach(b=>b.onclick=()=>{const e=S.events.find(x=>x.id===b.dataset.acc);e.status='confirmed';e.hist.push({t:now(),who:'Klient',txt:'Zaakceptował zmiany'});e.changes=[];toast('Zaakceptowano. DJ dostał powiadomienie.');notify(`${e.name} zaakceptował(a) zmiany`,e.title,e.id,false);renderAcct()});
+ box.querySelectorAll('[data-rev]').forEach(f=>{let st=0;const e=S.events.find(x=>x.id===f.dataset.rev);
+  f.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{st=+b.dataset.s;f.querySelectorAll('[data-s]').forEach(x=>{x.classList.toggle('on',+x.dataset.s<=st);x.setAttribute('aria-pressed',+x.dataset.s===st)})});
+  f.addEventListener('submit',ev=>{ev.preventDefault();const bad=!st;f.querySelector('[data-req]').classList.toggle('bad',bad);if(bad)return;
+   const txt=f.querySelector('textarea').value.trim();e.review={stars:st,text:txt};S.reviews.push({stars:st,text:txt,who:e.name.split(' ')[0]+' '+(e.name.split(' ')[1]||'')[0]+'.',type:e.type,date:fmtDay(e.date)});
+   e.hist.push({t:now(),who:'Klient',txt:`Wystawił ocenę ${st}/5`});toast('Dzięki! Ocena trafi na profil DJ-a.');renderAcct()})});
+}
+
+
+function chatHTML(e,me){return `<div class="chat" aria-live="polite">${e.msgs.length?e.msgs.map(m=>`<div class="msg ${m.from===me?'me':'them'}">${esc(m.text)}<time>${m.from===me?'Ty':m.from==='dj'?esc(S.prof.stage):esc(e.name.split(' ')[0])} · ${esc(m.t)}</time></div>`).join(''):`<p class="note" style="margin:0">Brak wiadomości. ${me==='dj'?'Napisz do klienta, jeśli chcesz coś dopytać.':'Masz pytanie do DJ-a? Napisz tutaj.'}</p>`}</div>
+ <form class="chatf" novalidate><label class="sr" for="ch${me}${e.id}" style="position:absolute;left:-9999px">Wiadomość</label><input type="text" id="ch${me}${e.id}" placeholder="Napisz wiadomość…" autocomplete="off"><button class="btn small" type="submit">Wyślij</button></form>`}
+function bindChat(box,e,me){const c=box.querySelector('.chat');c.scrollTop=c.scrollHeight;
+ box.querySelector('.chatf').addEventListener('submit',ev=>{ev.preventDefault();const i=box.querySelector('input'),t=i.value.trim();if(!t)return;
+  e.msgs.push({from:me,text:t,t:now()});
+  if(me==='klient'){e.unDJ++;notify(`${e.name.split(' ')[0]} napisał(a): „${t.length>50?t.slice(0,50)+'…':t}”`,e.title,e.id,true)}
+  else{e.unCl++;toast('Klient dostał powiadomienie mailem o nowej wiadomości (symulacja)')}
+  const html=chatHTML(e,me);box.querySelector('.chat').outerHTML;box.innerHTML=box.querySelector('h3').outerHTML+html;bindChat(box,e,me);box.querySelector('input').focus()})}
+function renderBell(){const n=S.notifs.filter(x=>!x.read).length;$('#bellN').hidden=!n;$('#bellN').textContent=n;
+ $('#nlist').innerHTML=S.notifs.length?S.notifs.map((x,i)=>`<button class="${x.read?'':'un'}" data-n="${i}"><b style="font-weight:600">${esc(x.txt)}</b><small>${esc(x.sub)} · ${esc(x.t)}</small></button>`).join(''):'<p class="note" style="padding:12px;margin:0">Brak powiadomień.</p>';
+ $('#nlist').querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const x=S.notifs[+b.dataset.n];x.read=true;$('#nlist').hidden=true;$('#bell').setAttribute('aria-expanded','false');const e=x.id?S.events.find(q=>q.id===x.id):S.events.find(q=>x.sub.startsWith(q.title));if(e){S.sel=e.id;if(location.hash!=='#dj')location.hash='#dj';else renderDJ()}renderBell()})}
+function notify(txt,sub,id,push){S.notifs.unshift({t:now(),txt,sub,id,read:false});renderBell();
+ if(push){document.querySelectorAll('.push').forEach(x=>x.remove());const d=document.createElement('button');d.className='push';d.innerHTML=`<svg style="color:var(--gold)"><use href="#disc"/></svg><div><small>gramoffon · teraz · podgląd powiadomienia u DJ-a</small><b>${esc(txt)}</b><span>${esc(sub)}</span></div>`;
+  d.onclick=()=>{d.remove();S.sel=id;location.hash='#dj';renderDJ()};document.body.appendChild(d);setTimeout(()=>d.remove(),5500)}}
+$('#bell').onclick=()=>{const l=$('#nlist'),o=l.hidden;l.hidden=!o;$('#bell').setAttribute('aria-expanded',String(o))};
+document.addEventListener('click',ev=>{if(!ev.target.closest('.bellw')){$('#nlist').hidden=true;$('#bell').setAttribute('aria-expanded','false')}});
+
+
+const tm=t=>{const [h,m]=(t||'0:0').split(':').map(Number);return h*60+m};
+const hm=x=>{x=((x%1440)+1440)%1440;return `${Math.floor(x/60)}:${String(x%60).padStart(2,'0')}`};
+const dur=x=>x>=60?`${Math.floor(x/60)} h ${String(x%60).padStart(2,'0')} min`:`${x} min`;
+function trip(e){let h=0;for(const c of (S.prof.home+'>'+e.addr))h=(h*31+c.charCodeAt(0))>>>0;
+ const base=25+h%80,traffic=4+(h>>7)%14,drive=base+traffic,setup=+S.prof.setup||90,buf=+S.prof.buffer||15;
+ let arrive=tm(e.from)-setup;if(e.doors&&tm(e.doors)>arrive&&tm(e.doors)<tm(e.from))arrive=tm(e.doors);
+ const dep=arrive-drive-buf;return{drive,traffic,setup,buf,arr:hm(arrive),dep:hm(dep),depMin:dep,late:e.doors&&tm(e.doors)>tm(e.from)-setup}}
+function tripHTML(e,all,doneN){if(daysTo(e.date)<0)return '';const t=trip(e),left=all.length-doneN;
+ if(e.arrived)return `<div class="sec trip"><h3>Wyjazd</h3><p class="okline" style="margin:0">Na miejscu. Klient dostał informację, że dotarłeś.</p></div>`;
+ return `<div class="sec trip"><h3>Wyjazd</h3>
+ ${e.onWay?`<div class="onway"><i></i>W drodze, przyjazd ok. ${t.arr}</div><div class="acts"><a class="btn small" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(e.addr)}" target="_blank" rel="noopener">Otwórz nawigację</a><button class="btn ghost small" data-trip="arrived">Jestem na miejscu</button></div>`:
+ `<div class="tripbig"><div class="dep"><small>Wyjedź o</small><b>${t.dep}</b></div><div><small>Na sali</small><b>${t.arr}</b></div><div><small>Jazda z korkami</small><b style="font-size:20px">${dur(t.drive)}</b></div></div>
+ <p class="note" style="margin:0">Z: ${esc(S.prof.home||'ustaw w profilu')} · rozstawienie ${t.setup} min · zapas ${t.buf} min${e.doors?` · wejście na salę od ${esc(e.doors)}`:''}. Korki dodają teraz ok. ${t.traffic} min.</p>
+ ${t.late?`<div class="warn"><svg><use href="#warnI"/></svg><span>Sala otwiera się o ${esc(e.doors)}, a na rozstawienie potrzebujesz ${t.setup} min. Dogadaj z klientem wcześniejsze wejście.</span></div>`:''}
+ ${left?`<div class="warn"><svg><use href="#warnI"/></svg><span><b>Sprawdź checklistę przed wyjazdem.</b> Nieodhaczone: ${left}. <a href="#chk" data-trip="chk">Przejdź do checklisty</a></span></div>`:`<p class="okline">Checklista gotowa, wszystko spakowane.</p>`}
+ <label class="check" style="margin:6px 0 12px"><input type="checkbox" data-trip="notify" ${e.notifyCl!==false?'checked':''}><span>Powiadom klienta, gdy wyjadę</span></label>
+ <button class="btn" style="width:100%" data-trip="go">Jadę</button>
+ <ul class="plan" aria-label="Zaplanowane przypomnienia">
+  <li><time>Dzień przed, 19:00</time><span>Jutro ${esc(e.title)}. Wyjazd ok. ${t.dep}.</span><button data-pv="0">podgląd</button></li>
+  <li><time>${hm(t.depMin-120)}</time><span>Przeliczenie trasy na bieżących korkach. Powiadomimy, jeśli trzeba wyjechać wcześniej.</span><button data-pv="1">podgląd</button></li>
+  <li><time>${hm(t.depMin-45)}</time><span>Sprawdź checklistę przed wyjazdem.</span><button data-pv="2">podgląd</button></li>
+  <li><time>${t.dep}</time><span>Czas jechać.</span><button data-pv="3">podgląd</button></li>
+ </ul><p class="note">W prototypie czas jazdy jest przykładowy. W aplikacji policzymy go z Google na podstawie ruchu.</p>`}</div>`}
+function bindTrip(e,missing){const q=a=>$('#detail').querySelector(`[data-trip=${a}]`),t=trip(e);
+ const pv=[[`Jutro ${e.title}`,`Wyjazd ok. ${t.dep}, jazda ok. ${dur(t.drive)}. Sprawdź checklistę.`],[`Korek na trasie do ${e.addr.split(',').pop().trim()}`,`Wyjedź 10 min wcześniej, o ${hm(t.depMin-10)}.`],[`Sprawdź checklistę przed wyjazdem`,missing.length?`Nieodhaczone: ${missing.slice(0,3).join(', ')}${missing.length>3?'…':''}`:'Wszystko odhaczone. Możesz się zbierać.'],[`Czas jechać na ${e.title}`,`Na sali masz być o ${t.arr}. Kliknij „Jadę”.`]];
+ $('#detail').querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>{const x=pv[+b.dataset.pv];showPush(x[0],x[1],e.id)});
+ if(q('chk'))q('chk').onclick=ev=>{ev.preventDefault();$('#chk').scrollIntoView({behavior:'smooth'})};
+ if(q('notify'))q('notify').onchange=ev=>{e.notifyCl=ev.target.checked};
+ if(q('arrived'))q('arrived').onclick=()=>{e.arrived=true;e.hist.push({t:now(),who:'DJ',txt:'Dotarł na miejsce'});if(e.notifyCl!==false&&e.mail)toast('Klient dostał info: DJ jest na miejscu');renderDJ()};
+ const go=()=>{e.onWay=true;e.hist.push({t:now(),who:'DJ',txt:'Wyjechał na imprezę'});toast(e.notifyCl!==false&&e.mail?`Klient dostał powiadomienie: DJ w drodze, przyjazd ok. ${t.arr}`:'Status: w drodze');renderDJ()};
+ if(q('go'))q('go').onclick=()=>{if(!missing.length){go();return}
+  const m=document.createElement('div');m.className='modal';m.innerHTML=`<div role="dialog" aria-modal="true" aria-labelledby="mT"><h2 id="mT" style="font-size:22px">Sprawdź checklistę przed wyjazdem</h2><p class="note" style="margin:8px 0 0;font-size:15px">Nie wszystko jest odhaczone:</p><ul>${missing.map(i=>`<li>${esc(i)}</li>`).join('')}</ul><div class="nav" style="border:0;padding:0;margin:0"><button class="btn ghost" data-m="chk">Sprawdzę</button><button class="btn" data-m="go">Jadę mimo to</button></div></div>`;
+  document.body.appendChild(m);m.querySelector('[data-m=chk]').focus();
+  m.querySelector('[data-m=chk]').onclick=()=>{m.remove();$('#chk').scrollIntoView({behavior:'smooth'})};
+  m.querySelector('[data-m=go]').onclick=()=>{m.remove();go()};
+  m.onclick=ev=>{if(ev.target===m)m.remove()};m.onkeydown=ev=>{if(ev.key==='Escape')m.remove()}}}
+function showPush(title,sub,id){document.querySelectorAll('.push').forEach(x=>x.remove());const d=document.createElement('button');d.className='push';d.innerHTML=`<svg style="color:var(--gold)"><use href="#disc"/></svg><div><small>gramoffon · teraz · podgląd powiadomienia</small><b>${esc(title)}</b><span>${esc(sub)}</span></div>`;d.onclick=()=>{d.remove();if(id){S.sel=id;location.hash='#dj';renderDJ()}};document.body.appendChild(d);setTimeout(()=>d.remove(),5500)}
+
+function renderDJ(){
+ const ev=[...own()].filter(e=>daysTo(e.date)>=0||e.id===S.sel).sort((a,b)=>(a.date+a.from).localeCompare(b.date+b.from));
+ if(!S.sel&&ev.length)S.sel=ev[0].id;
+ $('#list').innerHTML=ev.length?ev.map(e=>{const d=fmtDay(e.date);return `<li><button class="ev" data-id="${e.id}" aria-pressed="${e.id===S.sel}"><div class="day">${d.d}<small>${d.m}</small></div><div><b>${esc(e.title)}${e.isNew?'<span class="new">nowa</span>':''}${e.unDJ?`<span class="unr">${e.unDJ} nowe</span>`:''}${e.status==='pending_dj'?'<span class="st w">do potwierdzenia</span>':e.status==='pending_client'?'<span class="st p">czeka na klienta</span>':''}</b><span>${esc(e.from)} · ${esc(e.addr.split(',').pop().trim())}</span></div></button></li>`}).join(''):'<li class="empty">Nie masz jeszcze imprez. Wyślij klientowi swój link.</li>';
+ $('#list').querySelectorAll('.ev').forEach(b=>b.onclick=()=>{S.sel=b.dataset.id;renderDJ();if(innerWidth<860)$('#detail').scrollIntoView({behavior:'smooth'})});
+ const e=S.events.find(x=>x.id===S.sel);
+ if(!e){$('#detail').innerHTML='';return}
+ if(e.isNew){e.isNew=false;badge()}
+ e.unDJ=0;S.notifs.forEach(n=>{if(n.id===e.id)n.read=true});renderBell();
+ const d=fmtDay(e.date),n=daysTo(e.date);
+ const all=['Zaliczka wpłacona','Utwory obowiązkowe potwierdzone','Godziny i przerwy potwierdzone','Umowa wysłana',...e.gear.map(g=>'Spakowane: '+g)];
+ const doneN=all.filter(i=>e.done[i]).length;
+ const gd=(x,t)=>x.replace(/-/g,'')+'T'+(t||'00:00').replace(':','')+'00';
+ let endD=e.date;if(e.to&&e.to<e.from){const x=new Date(e.date+'T12:00');x.setDate(x.getDate()+1);endD=x.toISOString().slice(0,10)}
+ const cal=`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(e.title)}&dates=${gd(e.date,e.from)}/${gd(endD,e.to||e.from)}&location=${encodeURIComponent(e.addr)}&details=${encodeURIComponent('Kontakt: '+e.name+' '+e.phone+(e.notes?'\n'+e.notes:''))}`;
+ const nav=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(e.addr)}`;
+ const row=(k,v)=>v?`<dt>${k}</dt><dd>${esc(v)}</dd>`:'';
+ $('#detail').innerHTML=`<article class="card"><header><div class="kind">${esc(e.type)} · ${e.src==='dj'?'wpisana przez ciebie':'wypełnił klient'}</div><h2 style="margin-top:6px">${esc(e.title)}</h2>
+  <div class="when"><span>${d.d} ${d.m}, ${d.w}</span><span>${esc(e.from)}${e.to?'–'+esc(e.to):''}</span><span class="cd">${cdTxt(n)}</span></div></header>
+  ${statusDJ(e)}
+  ${tripHTML(e,all,doneN)}
+  <div class="sec"><h3>Gdzie</h3><p style="margin:0"><b>${esc(e.venue||'Sala')}</b><br>${esc(e.addr)}</p>
+   <div class="acts"><a class="btn small" href="${nav}" target="_blank" rel="noopener">Nawiguj</a><a class="btn ghost small" href="${cal}" target="_blank" rel="noopener">Dodaj do Kalendarza Google</a></div>
+   <dl style="margin-top:14px">${row('Na sali',e.hall)}${row('Dojazd',e.park)}${row('Goście',e.guests)}</dl></div>
+  <div class="sec"><h3>Klient</h3><dl>${row('Osoba',e.name)}<dt>Telefon</dt><dd><a class="phone" href="tel:${esc(e.phone.replace(/\s/g,''))}">${esc(e.phone)}</a></dd><dt>Źródło</dt><dd>${esc(e.origin||'link DJ-a')} · ${e.origin==='wyszukiwarka'?'zużyje kredyt (później)':'bez kredytów'}</dd>${row('E-mail',e.mail)}</dl></div>
+  <div class="sec"><h3>Muzyka</h3>${(e.style||e.must||e.no||e.first||e.notes)?`<dl>${row('Styl',e.style)}${row('Obowiązkowo',e.must)}${row('Nie grać',e.no)}${row('Pierwszy taniec',e.first)}${row('Uwagi',e.notes)}</dl>`:'<p class="note" style="margin:0">Klient nic nie wpisał. Dopytaj przy następnym telefonie.</p>'}</div>
+  <div class="sec"><h3>Kasa</h3>${(e.price||e.deposit)?`<dl>${row('Kwota',e.price)}${row('Zaliczka',e.deposit)}</dl>`:'<p class="note" style="margin:0">Brak ustaleń finansowych.</p>'}</div>
+  <div class="sec" id="chk"><h3>Checklista ${doneN}/${all.length}</h3><div class="prog"><i style="width:${Math.round(doneN/all.length*100)}%"></i></div>
+   <ul class="cl">${all.map(i=>`<li><label><input type="checkbox" data-k="${esc(i)}" ${e.done[i]?'checked':''}><span>${esc(i)}</span></label></li>`).join('')}</ul>
+   <p class="note">W pełnej wersji: przypomnienie push dzień przed imprezą i 3 h przed wyjazdem.</p></div>
+  <div class="sec" id="djChat"><h3>Wiadomości z klientem</h3>${chatHTML(e,'dj')}</div>
+  <div class="sec"><h3>Historia ustaleń</h3>${histHTML(e)}</div>
+ </article>`;
+ bindDJStatus(e);bindChat($('#djChat'),e,'dj');bindTrip(e,all.filter(i=>!e.done[i]));
+ $('#detail').querySelectorAll('.cl input').forEach(c=>c.onchange=()=>{e.done[c.dataset.k]=c.checked;renderDJ()});
+}
+
+
+function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
+function renderCal(){
+ const {y,m}=S.cal,first=new Date(y,m,1),start=new Date(y,m,1-((first.getDay()+6)%7)),today=iso(new Date());
+ renderGsync();$('#cTitle').textContent=first.toLocaleDateString('pl-PL',{month:'long',year:'numeric'});
+ let h='';
+ for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const k=iso(d);
+  const evs=own().filter(e=>e.date===k),gb=S.g.on&&S.g.show&&GCAL[k],a=evs.length?'busy-ev':gb?'gbusy':S.avail[k]||'unk';
+  const cls=['dc',d.getMonth()!==m?'out':'',k<today?'past':'',k===today?'today':'',k===S.calSel?'sel':'',a==='free'?'free':'',a==='busy'?'busy':'',a==='gbusy'?'gbusy':'',a==='tentative'?'tent':''].join(' ');
+  h+=`<button class="${cls}" data-d="${k}" aria-label="${d.getDate()} ${MON[d.getMonth()]}${evs.length?', '+evs.length+' impreza':''}"><span class="n">${d.getDate()}</span>${evs.map(e=>`<span class="pill">${esc(e.title)}</span>`).join('')}${gb&&!evs.length?'<span class="pill gg">Google</span>':''}${evs.length?'<span class="dotm"></span>':''}</button>`;
+  if(i===34&&new Date(start.getTime()+35*864e5).getMonth()!==m)break}
+ $('#cDays').innerHTML=h;
+ $('#cDays').querySelectorAll('.dc').forEach(b=>b.onclick=()=>{S.calSel=b.dataset.d;renderCal()});
+ const k=S.calSel;
+ if(!k){$('#cDay').innerHTML='<h3>Wybierz dzień</h3><p class="note" style="margin:6px 0 0">Kliknij dzień, żeby zobaczyć imprezy albo oznaczyć, czy masz wolny termin. Dni bez oznaczenia są „nie wiadomo”: nikt nie zarezerwuje cię na termin, którego nie potwierdziłeś.</p>';return}
+ const d=new Date(k+'T12:00'),evs=own().filter(e=>e.date===k),a=S.avail[k]||'unk',gb=S.g.on&&S.g.show&&GCAL[k];
+ $('#cDay').innerHTML=`<h3>${d.toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long'})}</h3>
+  ${gb&&!evs.length?'<p class="note" style="margin:0 0 12px">W Kalendarzu Google masz coś w tym terminie, więc w gramoffon jest zajęty. Klienci nie zobaczą szczegółów.</p><button class="btn ghost small" id="addDay" style="width:100%">Mimo to dodaj imprezę</button>':evs.length?`<p class="note" style="margin:0 0 12px">Masz imprezę, termin jest zajęty.${S.g.on&&S.g.push?' Jest też w Kalendarzu Google.':''}</p>${evs.map(e=>`<button class="mini" data-id="${e.id}"><b>${esc(e.title)}</b><span>${esc(e.from)}${e.to?'–'+esc(e.to):''} · ${esc(e.addr)}</span></button>`).join('')}`:
+  `<span class="lbl" style="margin-top:12px">Dostępność</span><div class="av">${[['free','Wolny'],['tentative','Wstępnie'],['busy','Zajęty'],['unk','Nie wiem']].map(([v,l])=>`<button data-v="${v}" aria-pressed="${a===v}">${l}</button>`).join('')}</div><button class="btn ghost small" id="addDay" style="width:100%">Dodaj imprezę na ten dzień</button>`}`;
+ $('#cDay').querySelectorAll('.mini').forEach(b=>b.onclick=()=>{S.sel=b.dataset.id;location.hash='#dj'});
+ $('#cDay').querySelectorAll('.av button').forEach(b=>b.onclick=()=>{if(b.dataset.v==='unk')delete S.avail[k];else S.avail[k]=b.dataset.v;renderCal()});
+ const ad=$('#addDay');if(ad)ad.onclick=()=>{location.hash='#dj';setTimeout(()=>{$('#manual').click();const i=$('#manualBox input[name=date]');if(i)i.value=k},50)};
+}
+$('#cPrev').onclick=()=>{S.cal.m--;if(S.cal.m<0){S.cal.m=11;S.cal.y--}renderCal()};
+$('#cNext').onclick=()=>{S.cal.m++;if(S.cal.m>11){S.cal.m=0;S.cal.y++}renderCal()};
+
+const PF=['stage','city','range','price','genres','bio','gear','ig','mix','home','setup','buffer'];
+function fillProf(){const f=$('#profForm');PF.forEach(k=>f.elements[k].value=S.prof[k]||'');
+ $('#pTypes').innerHTML=TYPES.filter(t=>t!=='Inne').map(t=>`<label><input type="checkbox" name="types" value="${t}" ${S.prof.types.includes(t)?'checked':''}><span>${t}</span></label>`).join('');previewProf()}
+function readProf(){const f=$('#profForm'),o={...S.prof};PF.forEach(k=>o[k]=f.elements[k].value.trim());o.types=[...f.querySelectorAll('[name=types]:checked')].map(i=>i.value);return o}
+function previewProf(){const p=readProf(),tags=p.genres.split(',').map(x=>x.trim()).filter(Boolean);
+ $('#pCount').textContent=`${p.bio.length}/700`;
+ $('#pubCard').innerHTML=`<article class="pubcard"><div class="pubtop"><div class="avatar">${p.photo?`<img src="${p.photo}" alt="">`:ico('disc')}</div><div><h2>${esc(p.stage||'Twoja nazwa')}</h2><p>${esc(p.city||'Miasto')}${p.range?` · dojazd do ${esc(p.range)} km`:''}</p>${p.price?`<p style="color:var(--gold);font-weight:600">od ${esc(p.price.replace(/^od\s*/i,''))}</p>`:''}</div></div>
+ <div class="pubbody">${(()=>{const b=S.prof.badges||{};const l=[b.v&&BADGE.v,b.c&&BADGE.c,b.ig&&BADGE.ig].filter(Boolean);return l.length?`<div class="bdg" style="margin-bottom:12px">${l.map(x=>`<i>${x}</i>`).join('')}</div>`:''})()}${p.types.length?`<div class="tagl">${p.types.map(t=>`<span>${t}</span>`).join('')}</div>`:''}${tags.length?`<div class="tagl g">${tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}
+ <p>${esc(p.bio||'Tu pojawi się twoje bio.')}</p>${p.gear?`<dl><dt>Sprzęt</dt><dd>${esc(p.gear)}</dd>${p.ig?`<dt>Instagram</dt><dd>${esc(p.ig)}</dd>`:''}${p.mix?`<dt>Posłuchaj</dt><dd>${esc(p.mix)}</dd>`:''}</dl>`:''}
+ <div style="margin-top:18px"><h3 style="font-size:16px;margin-bottom:6px">${S.reviews.length?`<span style="color:var(--gold)">★ ${(S.reviews.reduce((a,r)=>a+r.stars,0)/S.reviews.length).toFixed(1).replace('.',',')}</span> · ${S.reviews.length} ${S.reviews.length===1?'opinia':'opinie'}`:'Opinie'}</h3>
+ ${S.reviews.length?S.reviews.map(r=>`<div class="rv"><span class="g">${'★'.repeat(r.stars)}${'☆'.repeat(5-r.stars)}</span> <b>${esc(r.who)}</b><p>${esc(r.text||'')}</p><span class="ver">Zweryfikowana impreza · ${esc(r.type)}, ${r.date.m} </span></div>`).join(''):'<p class="note" style="margin:0">Brak opinii. Opinie wystawiają tylko klienci po imprezie potwierdzonej w gramoffon.</p>'}</div>
+ <a class="btn" href="#klient" style="width:100%;margin-top:18px">Zarezerwuj termin</a><button type="button" class="linkb" style="display:block;margin:8px auto 0;color:var(--mute);font-weight:500" onclick="document.dispatchEvent(new CustomEvent('report'))">Zgłoś podszywanie się</button></div></article>`}
+document.addEventListener('report',()=>toast('Zgłoszenie trafiło do zespołu gramoffon. Sprawdzimy ten profil.'));
+$('#profForm').addEventListener('input',previewProf);$('#profForm').addEventListener('change',previewProf);
+$('#pPhoto').onchange=e=>{const f=e.target.files[0];if(!f)return;S.prof.photo=URL.createObjectURL(f);previewProf()};
+$('#profForm').addEventListener('submit',ev=>{ev.preventDefault();const p=readProf();let first=null;
+ $('#profForm').querySelectorAll('[data-req]').forEach(b=>{const x=!p[b.dataset.req];b.classList.toggle('bad',x);if(x&&!first)first=b});
+ if(first){first.querySelector('input,textarea').focus();return}
+ S.prof=p;applyProf();toast('Zapisano profil')});
+function applyProf(){const p=S.prof;$('#sideName').textContent=p.stage;$('#djHello').textContent='Cześć, '+p.stage;$('#sideTypes').textContent=p.types.map(t=>t.toLowerCase()).join(', ')||'imprezy okolicznościowe'}
+fillProf();
+$('#igCheck').onclick=()=>{S.prof.badges.ig=true;$('#igLi').classList.add('on');$('#igBox').innerHTML='<p class="okline" style="margin:8px 0 0">Instagram potwierdzony.</p>';previewProf();toast('Instagram potwierdzony (symulacja)')};
+
+const RST={none:['p','bez odpowiedzi'],yes:['c','przyjęte'],no:['w','odrzucone']};
+function renderClan(){const M=id=>CLAN.members.find(x=>x.id===id);
+ const dates=[...new Set(CLAN.members.flatMap(x=>x.free))].filter(d=>daysTo(d)>=0).sort().slice(0,5);
+ const nextBusy=own().map(e=>e.date).filter(d=>daysTo(d)>=0).sort()[0];
+ const q=nextBusy?queue(nextBusy):null;
+ $('#pK').innerHTML=`<div class="calwrap" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
+ <div>
+  <div class="panel" style="padding:20px;margin-bottom:18px"><div class="kind">Klan DJ-ski</div><h2 style="margin:4px 0 6px">${esc(CLAN.name)}</h2><p class="note" style="margin:0 0 14px;font-size:14px">${CLAN.members.length+1} DJ-ów, razem z tobą. Członkowie widzą u siebie tylko wolny / zajęty, bez szczegółów twoich imprez.</p>
+   <label class="check"><input type="checkbox" id="clanOn" ${CLAN.on?'checked':''}><span>Przy zajętym terminie polecaj klientowi wolnych DJ-ów z klanu</span></label>
+   <p class="note" style="margin:8px 0 0">Klient nie widzi słowa „klan”. Widzi: „${esc(S.prof.stage)} gra tego dnia gdzieś indziej, ale poleca tych DJ-ów z wolnym terminem”.</p></div>
+  <div class="panel" style="padding:20px;margin-bottom:18px"><h3 style="color:var(--ink);font-size:18px;margin-bottom:4px">Członkowie</h3><p class="note" style="margin:0 0 10px;font-size:14px">Kolejka polecania jest sprawiedliwa: najpierw ci, którym przekazałeś najmniej zleceń. Liczy się tylko zlecenie potwierdzone przez przyjmującego.</p>
+   <div class="scroll"><table class="ctab"><thead><tr><th>DJ</th><th class="num">Przekazałem</th><th class="num">Dostałem</th><th>Ostatnie zlecenie</th><th></th></tr></thead><tbody>
+   ${CLAN.members.map(x=>`<tr><td><b>${esc(x.stage)}</b><span class="note" style="display:block">${esc(x.city)}</span></td><td class="num">${x.given}</td><td class="num">${x.got}</td><td>${x.last?fmtDay(x.last).d+' '+fmtDay(x.last).m:'—'}</td><td><button class="btn ${x.pin?'':'ghost '}small" data-pin="${x.id}" aria-pressed="${x.pin}">${x.pin?'Przypięty':'Przypnij'}</button></td></tr>`).join('')}
+   </tbody></table></div>
+   ${q?`<p class="note" style="margin:12px 0 0">Przy twoim najbliższym zajętym terminie (${fmtDay(nextBusy).d} ${fmtDay(nextBusy).m}) klient zobaczy na górze: <b style="color:var(--ink)">${q.top.map(x=>esc(x.stage)).join(', ')||'nikogo, brak wolnych'}</b>.</p>`:''}</div>
+  <div class="panel" style="padding:20px"><h3 style="color:var(--ink);font-size:18px;margin-bottom:10px">Przekazane zlecenia</h3>
+   ${S.refs.length?`<ul class="hist">${S.refs.map(r=>`<li style="grid-template-columns:92px minmax(0,1fr) auto;align-items:center"><time>${esc(r.t)}</time><span><b>${esc(M(r.m).stage)}</b> · ${fmtDay(r.date).d} ${fmtDay(r.date).m} · ${esc(r.via)}<br><span class="note">${esc(r.client)}</span></span><span style="text-align:right"><span class="st ${RST[r.status][0]}">${RST[r.status][1]}</span>${r.status==='none'?`<span style="display:block;margin-top:6px"><button class="linkb" style="min-height:32px;padding:2px 4px" data-ry="${r.id}">symuluj: tak</button><button class="linkb" style="min-height:32px;padding:2px 4px" data-rn="${r.id}">nie</button></span>`:''}</span></li>`).join('')}</ul>`:'<p class="note">Jeszcze nikogo nie przekazałeś.</p>'}
+   <p class="note" style="margin:10px 0 0">2 godziny po telefonie przyjmujący DJ dostaje pytanie „Przyjąłeś to zlecenie?”. „Tak” zakłada mu kartę imprezy ze znacznikiem „polecony przez ${esc(S.prof.stage)}”.</p></div>
+ </div>
+ <div>
+  <div class="panel" style="padding:20px;margin-bottom:18px"><h3 style="color:var(--ink);font-size:18px;margin-bottom:6px">Zaproś do klanu</h3><p class="note" style="margin:0 0 12px;font-size:14px">Zaproszony DJ dostaje znaczek „Poręczony przez klan”. Zapraszaj tylko tych, za których ręczysz.</p>
+   <div class="pw" style="margin-bottom:8px"><input type="text" readonly value="KLAN-${CLAN.code}" aria-label="Kod zaproszenia"><button type="button" class="btn ghost small" data-copy="KLAN-${CLAN.code}">Kopiuj kod</button></div>
+   <div class="pw"><input type="text" readonly value="grmfn.pl/klan/${CLAN.code}" aria-label="Link zaproszenia"><button type="button" class="btn ghost small" data-copy="https://grmfn.pl/klan/${CLAN.code}">Kopiuj link</button></div></div>
+  <div class="panel" style="padding:20px"><h3 style="color:var(--ink);font-size:18px;margin-bottom:10px">Kto ma wolne</h3>
+   <div class="scroll"><table class="ctab"><thead><tr><th>DJ</th>${dates.map(d=>`<th class="num">${fmtDay(d).d} ${fmtDay(d).m}</th>`).join('')}</tr></thead><tbody>
+   ${CLAN.members.map(x=>`<tr><td>${esc(x.stage.replace('DJ ',''))}</td>${dates.map(d=>`<td class="num">${x.free.includes(d)?'<span style="color:var(--ok);font-weight:700">wolny</span>':'<span class="note">—</span>'}</td>`).join('')}</tr>`).join('')}
+   </tbody></table></div><p class="note" style="margin:10px 0 0">Bez szczegółów prywatnych imprez. „—” znaczy zajęty albo nieoznaczony.</p></div>
+  <p class="note" style="margin:14px 0 0">Później: szef klanu rozdzielający imprezy (pakiet Firma) i kilka klanów na jednego DJ-a.</p>
+ </div></div>`;
+ $('#clanOn').onchange=e=>{CLAN.on=e.target.checked};
+ $('#pK').querySelectorAll('[data-pin]').forEach(b=>b.onclick=()=>{const x=M(b.dataset.pin);x.pin=!x.pin;renderClan()});
+ $('#pK').querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);toast('Skopiowano')}catch(_){toast('Zaznacz i skopiuj ręcznie')}});
+ const res=(id,yes)=>{const r=S.refs.find(x=>x.id===id),x=M(r.m);r.status=yes?'yes':'no';if(yes){x.given++;x.last=new Date().toISOString().slice(0,10)}notify(`${x.stage} ${yes?'przyjął':'odrzucił'} przekazane zlecenie`,`${fmtDay(r.date).d} ${fmtDay(r.date).m} · ${r.via}`,null,false);renderClan()};
+ $('#pK').querySelectorAll('[data-ry]').forEach(b=>b.onclick=()=>res(b.dataset.ry,true));
+ $('#pK').querySelectorAll('[data-rn]').forEach(b=>b.onclick=()=>res(b.dataset.rn,false));
+}
+function smsStep(prov){const c=$('#vL .lcard');c.innerHTML=`<a class="logo" href="#start"><svg style="color:var(--ink)"><use href="#disc"/></svg>gramoffon</a><h1 style="margin-top:18px">Potwierdź numer telefonu</h1><p class="note" style="text-align:center;margin:0 0 18px">Zalogowano przez ${prov}. Jeden numer telefonu to jedno konto DJ-a. Chroni to przed fałszywymi profilami.</p>
+ <form id="smsF" novalidate><div class="f" data-req="ph"><label for="smsPh">Numer telefonu</label><div class="pw"><input type="tel" id="smsPh" autocomplete="tel" placeholder="600 100 200"><button type="button" class="btn ghost small" id="smsSend">Wyślij kod</button></div><div class="err">Podaj numer (9 cyfr).</div></div>
+ <div class="f" data-req="code" id="codeF" hidden><label for="smsCode">Kod z SMS-a</label><input type="text" id="smsCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 cyfr"><small>Prototyp: wpisz dowolne 6 cyfr.</small><div class="err">Wpisz 6 cyfr z SMS-a.</div></div>
+ <button class="btn" type="submit" style="width:100%">Potwierdź</button></form>`;
+ $('#smsSend').onclick=()=>{const ok=$('#smsPh').value.replace(/\D/g,'').length>=9;$('#smsF [data-req=ph]').classList.toggle('bad',!ok);if(!ok)return;$('#codeF').hidden=false;$('#smsCode').focus();toast('Wysłaliśmy kod SMS (symulacja)')};
+ $('#smsF').addEventListener('submit',ev=>{ev.preventDefault();if($('#codeF').hidden){$('#smsSend').click();return}const ok=/^\d{6}$/.test($('#smsCode').value);$('#codeF').classList.toggle('bad',!ok);if(!ok)return;toast('Numer potwierdzony');location.hash='#dj'});
+}
+
+const TOWNS=['Gorzów Wielkopolski','Międzychód','Międzyrzecz','Sieraków','Skwierzyna','Sulęcin','Świebodzin','Trzciel','Zielona Góra'];
+$('#sTown').innerHTML='<option value="">Wybierz…</option>'+TOWNS.map(t=>`<option>${t}</option>`).join('')+'<option value="inna">Inna miejscowość</option>';
+$('#sType').innerHTML='<option value="">Dowolny</option>'+TYPES.filter(t=>t!=='Inne').map(t=>`<option>${t}</option>`).join('');
+$('#toSearch').onclick=()=>{$('#szukaj-sec').scrollIntoView({behavior:'smooth'});setTimeout(()=>$('#sDate').focus(),400)};
+$('#pPub').onchange=e=>{S.pub=e.target.checked};
+function searchPool(d,town){const me={id:'me',stage:S.prof.stage,city:S.prof.city,types:S.prof.types.join(', '),genres:S.prof.genres,phone:'600 100 200',serves:S.prof.serves,badges:['v','c'].concat(S.prof.badges&&S.prof.badges.ig?['ig']:[]),sl:1};
+ const meOk=S.pub&&artistState(d)==='free'&&me.serves.includes(town);
+ const ms=CLAN.members.filter(x=>x.free.includes(d)&&x.serves.includes(town));
+ return (meOk?[me]:[]).concat(ms).map(x=>[(x.sl||0)+Math.random()*.5,x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1])}
+$('#srch').addEventListener('submit',ev=>{ev.preventDefault();const d=$('#sDate').value,t=$('#sTown').value,type=$('#sType').value;
+ $('#srch [data-req=d]').classList.toggle('bad',!d);$('#srch [data-req=t]').classList.toggle('bad',!t);if(!d||!t)return;
+ const out=$('#sRes'),dd=fmtDay(d);
+ const leave=(msg)=>{out.innerHTML=`<div class="avbox" style="margin:18px 0 0"><b>${msg}</b><p>Zostaw kontakt, a damy znać, gdy ktoś będzie wolny.</p><div class="lc"><input type="text" aria-label="Telefon lub e-mail" placeholder="telefon lub e-mail" data-lc><button type="button" class="btn small" data-lcb>Zostaw kontakt</button></div></div>`;
+  out.querySelector('[data-lcb]').onclick=()=>{const i=out.querySelector('[data-lc]');if(!i.value.trim()){i.focus();return}out.innerHTML='<div class="avbox ok" style="margin:18px 0 0"><b>Dzięki!</b><p>Odezwiemy się, gdy znajdziemy wolnego DJ-a.</p></div>'}};
+ if(t==='inna'){leave('Na razie działamy w lubuskim i zachodniej Wielkopolsce.');return}
+ const res=searchPool(d,t);
+ if(!res.length){leave(`Na razie nie mamy wolnych DJ-ów na ${dd.d} ${dd.m} (${t}).`);return}
+ out.innerHTML=`<h3 style="margin:22px 0 4px;color:var(--ink);font-size:18px">Wolni DJ-e: ${dd.d} ${dd.m}, ${esc(t)}</h3><p class="note" style="margin:0 0 4px">${res.length} ${res.length===1?'DJ':'DJ-ów'} · kolejność się zmienia, żeby każdy miał szansę.</p>
+  <div class="mlist">${res.map(x=>`<div class="mcard"><svg><use href="#disc"/></svg><div><b>${esc(x.stage)}</b><span>${esc(x.city)} · ${esc(x.types)}</span><span>${esc(x.genres)}</span>${x.badges.length?`<span class="bdg">${x.badges.map(b=>`<i>${BADGE[b]}</i>`).join('')}</span>`:''}</div>
+  <div class="mact"><button class="btn small" data-sp="${x.id}">Wypełnij formularz</button><a class="btn ghost small" href="tel:${x.phone.replace(/\s/g,'')}" data-sc="${x.id}">Zadzwoń <span class="nowrap">${esc(x.phone)}</span></a><button class="btn ghost small" data-scb="${x.id}">Poproś o telefon</button></div>
+  <form class="cbf" data-scbf="${x.id}" hidden novalidate><input type="text" placeholder="Imię" aria-label="Imię"><input type="tel" placeholder="Telefon" aria-label="Telefon"><button class="btn small" type="submit">Wyślij</button></form></div>`).join('')}</div>
+  <p class="note">Wybrany DJ potwierdzi termin przed rezerwacją. Wyszukiwanie jest dla ciebie darmowe.</p>`;
+ const X=id=>id==='me'?null:CLAN.members.find(x=>x.id===id),nmOf=id=>id==='me'?S.prof.stage:X(id).stage;
+ out.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{location.hash='#klient';setTimeout(()=>{const o={date:d,search:true};if(b.dataset.sp!=='me')o.member=X(b.dataset.sp);wizard($('#formHost'),'klient',o);if(type){const r=$('#formHost').querySelector(`[name=type][value="${type}"]`);if(r)r.checked=true}},30)});
+ out.querySelectorAll('[data-sc]').forEach(a=>a.addEventListener('click',()=>{const id=a.dataset.sc;if(id==='me')notify('Dzwoni klient z wyszukiwarki',`termin ${dd.d} ${dd.m} · ${t}`,null,true);else showPush('Dzwoni klient z wyszukiwarki gramoffon',`termin ${dd.d} ${dd.m} · podgląd powiadomienia u ${nmOf(id)}`,null)}));
+ out.querySelectorAll('[data-scb]').forEach(b=>b.onclick=()=>{const f=out.querySelector(`[data-scbf="${b.dataset.scb}"]`);f.hidden=!f.hidden;if(!f.hidden)f.querySelector('input').focus()});
+ out.querySelectorAll('[data-scbf]').forEach(f=>f.addEventListener('submit',e2=>{e2.preventDefault();const [n,ph]=f.querySelectorAll('input');if(!n.value.trim()){n.focus();return}if(ph.value.replace(/\D/g,'').length<9){ph.focus();return}const id=f.dataset.scbf;if(id==='me')notify(`Prośba o telefon: ${n.value.trim()}`,`${ph.value.trim()} · ${dd.d} ${dd.m} · z wyszukiwarki`,null,true);f.outerHTML=`<div class="avbox ok" style="margin:10px 0 0;grid-column:1/-1"><b>Wysłane.</b><p>${esc(nmOf(id))} oddzwoni do ciebie.</p></div>`}));
+ out.scrollIntoView({behavior:'smooth',block:'start'});
+});
+
+function route(){
+ const h=location.hash;$('#nlist').hidden=true;
+ const v=['#zapis','#jak'].includes(h)?'S':h.startsWith('#dj')?'D':h==='#klient'?'K':h==='#logowanie'?'L':h==='#konto'?'A':h==='#dla-dj'?'S':h==='#dla-klienta'?'C':'W';
+ for(const k of 'WSCKLAD'){$('#v'+k).hidden=k!==v;const t=$('#tab'+k);if(t)t.setAttribute('aria-current',k===v||(k==='S'&&'WC'.includes(v))?'page':'false')}
+ if(v==='A')renderAcct();
+ if(v==='D'){const t=h==='#dj-kalendarz'?'C':h==='#dj-profil'?'P':h==='#dj-klan'?'K':'I';if(t==='K')renderClan();for(const k of 'ICPK'){$('#p'+k).hidden=k!==t;$('#t'+k).setAttribute('aria-current',k===t?'page':'false')}if(t==='I')renderDJ();if(t==='C')renderCal();if(t==='P')previewProf()}
+ if(['#zapis','#jak'].includes(h)){$(h).scrollIntoView();return}
+ scrollTo(0,0);
+}
+function simple(id,okId,check,msg){
+ const f=$(id);f.addEventListener('submit',ev=>{ev.preventDefault();const fd=new FormData(f);let first=null;
+  f.querySelectorAll('[data-req]').forEach(b=>{const x=!check(b.dataset.req,fd);b.classList.toggle('bad',x);if(x&&!first)first=b});
+  if(first){first.querySelector('input').focus();return}
+  $(okId).innerHTML=`<p class="ok-msg">${msg(fd)}</p>`;f.querySelectorAll('input,button').forEach(i=>i.disabled=true)})
+}
+simple('#djSign','#djSignOk',(k,fd)=>k==='phone'?(fd.get(k)||'').replace(/\D/g,'').length>=9:k==='rodo'?!!fd.get(k):!!(fd.get(k)||'').trim(),fd=>`Jesteś na liście, ${esc(fd.get('stage'))}. Odezwiemy się przed startem.`);
+simple('#cliSign','#cliOk',(k,fd)=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test((fd.get(k)||'').trim()),()=>'Dzięki! Damy znać, gdy wyszukiwarka ruszy.');
+
+function renderGsync(){const g=S.g;
+ $('#gsync').innerHTML=g.on?`<div><b>Kalendarz Google: <span class="on">połączony</span></b><p>${esc(g.mail)} (przykładowe konto)</p>
+  <div class="tog"><label><input type="checkbox" id="gShow" ${g.show?'checked':''}>Pokazuj zajęte terminy z Google</label><label><input type="checkbox" id="gPush" ${g.push?'checked':''}>Dodawaj imprezy z gramoffon do Google</label></div></div>
+  <button class="btn ghost small" id="gOff">Odłącz</button>`
+ :`<div><b>Połącz z Kalendarzem Google</b><p>Pokażemy, kiedy masz już coś w kalendarzu, a imprezy z gramoffon same trafią do Google. Nic nie przepisujesz dwa razy.</p></div><button class="btn small" id="gOn">Połącz z Google</button>`;
+ if(g.on){$('#gOff').onclick=()=>{g.on=false;renderCal();toast('Odłączono Kalendarz Google')};$('#gShow').onchange=e=>{g.show=e.target.checked;renderCal()};$('#gPush').onchange=e=>{g.push=e.target.checked}}
+ else $('#gOn').onclick=()=>{g.on=true;renderCal();toast('Połączono z Kalendarzem Google (symulacja)')};
+}
+document.querySelectorAll('[data-sso]').forEach(b=>b.onclick=()=>smsStep(b.dataset.sso));
+simple('#mailLogin','#mailOk',(k,fd)=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test((fd.get(k)||'').trim()),fd=>`Wysłaliśmy link na ${esc(fd.get('mail'))}. Kliknij go, żeby się zalogować.`);
+
+wizard($('#formHost'),'klient');
+$('#manual').onclick=()=>{$('#manualBox').hidden=false;wizard($('#manualBox'),'dj');$('#manualBox').scrollIntoView({behavior:'smooth'})};
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText('https://grmfn.pl/dj/arek-kalas');$('#copied').textContent='Skopiowano.'}catch(_){$('#copied').textContent='Nie udało się skopiować. Zaznacz link ręcznie.'}};
+try{new QRCode($('#qr'),{text:'https://grmfn.pl/dj/arek-kalas',width:90,height:90,colorDark:'#111111',colorLight:'#ffffff'})}catch(_){$('#qr').textContent='QR'}
+addEventListener('hashchange',route);
+route();badge();renderBell();
+}
+</script>
+</body>
+</html>
