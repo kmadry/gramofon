@@ -1197,13 +1197,15 @@ route();badge();renderBell();
  const supported='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  const standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+ const alt=/CriOS|FxiOS|EdgiOS|OPiOS/i.test(navigator.userAgent);
+ const iosHint=alt?'Na iPhonie dodaj stronę do ekranu głównego: dotknij ikony Udostępnij (w Chrome jest w pasku adresu) → Do ekranu początkowego → Dodaj. Potem otwórz gramoffon z ikony na ekranie i włącz powiadomienia.':'Na iPhonie dodaj stronę do ekranu głównego (Udostępnij → Do ekranu początkowego), otwórz ją stamtąd i włącz powiadomienia.';
  const b64=s=>{const p='='.repeat((4-s.length%4)%4),r=(s+p).replace(/-/g,'+').replace(/_/g,'/'),raw=atob(r);return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)))};
  const set=(m,show=true,disabled=false)=>{msg.textContent=m;btn.disabled=disabled};
  if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
  bar.hidden=false;
  if(!supported){
-  set(ios&&!standalone?'Na iPhonie dodaj stronę do ekranu głównego (Udostępnij → Do ekranu początkowego), otwórz ją stamtąd i włącz powiadomienia.':'Ta przeglądarka nie obsługuje powiadomień push.',true,true);btn.hidden=true;return}
- if(ios&&!standalone){set('Na iPhonie dodaj stronę do ekranu głównego (Udostępnij → Do ekranu początkowego), otwórz ją stamtąd i włącz powiadomienia.');btn.hidden=true;return}
+  set(ios&&!standalone?iosHint:'Ta przeglądarka nie obsługuje powiadomień push.',true,true);btn.hidden=true;return}
+ if(ios&&!standalone){set(iosHint);btn.hidden=true;return}
  if(Notification.permission==='denied'){set('Powiadomienia są zablokowane w ustawieniach przeglądarki. Odblokuj je dla tej strony.',true,true);return}
  navigator.serviceWorker.ready.then(r=>r.pushManager.getSubscription()).then(s=>{if(s&&Notification.permission==='granted'){set('Powiadomienia są włączone na tym urządzeniu.',true,true);btn.textContent='Włączone'}}).catch(()=>{});
  btn.onclick=async()=>{
